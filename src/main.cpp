@@ -14,25 +14,27 @@
 #include <condition_variable>
 #include <map>
 #include <optional>
+#include "updates.h"
 
 using namespace std;
 using namespace ax;
 namespace fs=std::filesystem;
 namespace {
 constexpr UINT rendered=WM_APP+11;
-const wchar_t* title=L"ANSI-X Studio   /   Preview 2.1";
+const wchar_t* title=L"ANSI-X Studio   /   Preview 3.1";
 const wchar_t* sizes[]={L"80 × Auto",L"79 × Auto",L"80 × 24",L"80 × 25",L"80 × 50",L"132 × Auto",L"160 × Auto",L"Custom…"};
 int widths[]={80,79,80,80,80,132,160};
 int rows[]={0,0,24,25,50,0,0};
 const wchar_t* fits[]={L"Fit",L"Fill",L"Stretch",L"Manual crop"};
 enum Cmd{None,File,Edit,View,Help,Open,Export,Both,Paste,Quit,Undo,Redo,Reset,Original,Split,Ansi,
-    Minus,Plus,FitZoom,Actual,CropTool,Hand,Grid,Side,Classic,Rich,Size,FitMode,Blocks,Bright,Contrast,Sat,
-    ValueB,ValueC,ValueS,Paper,Smart,Full,About,Keys,Prev,Next,Nav,Format,Web,ResizeBar,MoveImage,Divider,DrawCrop,
-    MoveCrop,LabelB,LabelC,LabelS,CustomSize=87,SizeCmd=100,FitCmd=110,BlockCmd=120};
+    Minus,Plus,FitZoom,Actual,CropTool,Hand,Grid,Side,Classic,Rich,Size,FitMode,Blocks,Bright,Sat=Bright+sliderCount-1,
+    ValueB,ValueS=ValueB+sliderCount-1,Paper,Smart,Full,About,Keys,Prev,Next,Nav,Format,Web,ResizeBar,MoveImage,Divider,DrawCrop,
+    MoveCrop,LabelB,LabelS=LabelB+sliderCount-1,
+    Advanced,Look,PatternMenu,Typeface,Family,PairView,ColorsView,CheckUpdates,CustomSize=87,SizeCmd=100,FitCmd=110,BlockCmd=120,LookCmd=140,DitherCmd=150,FontCmd=160,BlockyView=180,SmoothView,OutputMenu=190,FamilyCmd=170};
 wstring wide(const char* t){return wstring(t,t+strlen(t));}
 struct Result{Frame frame;string bytes;wstring error;unsigned id=0;bool draft=false;};
 class Worker {
-    struct Job{Source src;Options opts;unsigned id;bool draft;};
+    struct Job{Source src;Options opts;unsigned id;bool draft;int compare;};
     HWND win{};
     mutex m;condition_variable wake;thread th;
     optional<Job> job;
@@ -47,6 +49,7 @@ class Worker {
             auto r=make_unique<Result>();r->id=j.id;r->draft=j.draft;
             try{
                 r->frame=convert(*j.src,j.opts,&ticket,j.id,&progress,j.draft);
+                if(j.compare)comparison(r->frame,*j.src,j.opts,j.compare==2,j.draft,&ticket,j.id);
                 if(!j.draft&&ticket==j.id)r->bytes=encode(r->frame);
             }catch(exception& e){r->error=wide(e.what());}
             lock.lock();
@@ -56,9 +59,9 @@ class Worker {
 public:
     atomic<unsigned> ticket{0};atomic<int> progress{0};
     void start(HWND w){win=w;th=thread(&Worker::loop,this);}
-    void push(Source src,const Options& opts,bool draft){
+    void push(Source src,const Options& opts,bool draft,int compare){
         lock_guard<mutex> lk(m);progress=0;
-        job=Job{src,opts,++ticket,draft};wake.notify_one();
+        job=Job{src,opts,++ticket,draft,compare};wake.notify_one();
     }
     unique_ptr<Result> take(){lock_guard<mutex> lk(m);return move(last);}
     ~Worker(){
@@ -100,7 +103,9 @@ INT_PTR CALLBACK customDialog(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         }
     }return FALSE;
 }
+#include "dialogs.inc"
 struct Studio{
+    Delivery output;
     HWND w{};HINSTANCE app{};HDC dc{};HICON icon{};
     fs::path input,ini;Source source;Image composited;
     const Image& original()const{return composited.w?composited:*source;}
@@ -120,6 +125,9 @@ struct Studio{
         }catch(const bad_alloc&){composited={};}
     }
     Worker worker;unique_ptr<Result> result;
+    UpdateCheck updates;
+    bool advanced=false;
+    bool smoothView=false,blinkOff=false;
     Options opt;vector<Options> past,future;
     int page=0,mode=Ansi,tool=Hand,drag=0,active=0,hot=0,mx=0,my=0,bx=0,mouseY=0,startX=0,startY=0;
     bool busy=false,smart=true,side=true,grid=false,space=false,full=false;
@@ -148,7 +156,7 @@ struct Studio{
             wchar_t str[16]{};GetWindowTextW(editor,str,16);
             if(!adjustments[id-Bright].parse(wstring_view(str),n)){
                 if(strict){
-                    status(L"Enter a whole number from -100 to +100, or press Esc.");
+                    status(adjustments[id-Bright].low?L"Enter -100 to +100 or press Esc.":L"Enter 0 to 100 or press Esc.");
                     SendMessageW(editor,EM_SETSEL,0,-1);MessageBeep(MB_ICONWARNING);return false;
                 }
                 apply=false;
@@ -184,7 +192,7 @@ struct Studio{
             SendMessageW(editor,WM_SETFONT,(WPARAM)fonts[313],TRUE);
             SetWindowPos(editor,HWND_TOP,a.r.x+u(2),a.r.y+(a.r.h-u(16))/2,a.r.w-u(4),u(17),SWP_SHOWWINDOW);
             SetFocus(editor);SendMessageW(editor,EM_SETSEL,0,-1);
-            status(L"Type -100 to +100. Enter applies. Esc cancels.");return;
+            status(adjustments[id-Bright].low?L"Type -100 to +100. Enter applies. Esc cancels.":L"Type 0 to 100. Enter applies. Esc cancels.");return;
         }
     }
     vector<Action> targets;map<int,HFONT> fonts;
@@ -193,19 +201,24 @@ struct Studio{
     void invalidate(){InvalidateRect(w,nullptr,FALSE);}
     void status(wstring s){note=move(s);invalidate();}
     void alert(wstring s){MessageBoxW(w,s.c_str(),title,MB_OK|MB_ICONWARNING);}
-    bool current()const{return tool!=CropTool&&source&&result&&result->id==worker.ticket&&!result->draft&&!busy&&!result->frame.cells.empty();}
+    bool current()const{return (tool!=CropTool||!opt.crop.w)&&source&&result&&result->id==worker.ticket&&!result->draft&&!busy&&!result->frame.cells.empty();}
     void fit(){zoom=0;panX=panY=0;}
     void record(){if(past.size()>=60)past.erase(past.begin());past.push_back(opt);future.clear();}
     void request(bool draft=false){
         if(!source){invalidate();return;}
         note.clear();busy=true;SetTimer(w,2,70,nullptr);
-        worker.push(source,opt,draft&&smart);invalidate();
+        opt.ice=output.format==IceANSI||output.format==RawBIN;
+        if(opt.ice)opt.rich=false;
+        worker.push(source,opt,draft&&smart,tool==CropTool?0:mode==PairView?1:mode==ColorsView?2:0);invalidate();
     }
     void finished(){
         auto r=worker.take();if(!r||r->id!=worker.ticket)return;
         if(!r->draft){busy=false;KillTimer(w,2);}
         if(!r->error.empty()){status(r->error);result.reset();}
         else result=move(r);
+        blinkOff=false;
+        KillTimer(w,8);
+        if(result&&result->frame.hidden.w)SetTimer(w,8,blinkPhaseMs,nullptr);
         updateCursor();invalidate();
     }
     void clearFonts(){for(auto& f:fonts)DeleteObject(f.second);fonts.clear();}
@@ -245,7 +258,7 @@ struct Studio{
         for(auto p:{pair{File,L"File"},pair{Edit,L"Edit"},pair{View,L"View"},pair{Help,L"Help"}}){
             button({x,0,u(55),u(30)},p.first,p.second);x+=u(55);
         }
-        label({x,0,width-x-u(14),u(30)},L"PUBLIC PREVIEW   /   02.1",muted,12,DT_RIGHT,1);
+        label({x,0,width-x-u(14),u(30)},L"PUBLIC PREVIEW   /   03.1",muted,12,DT_RIGHT,1);
         fill({0,u(30),width,u(52)},panel);
         int y=u(39),h=u(33);bool open=bool(source);
         button({u(10),y,u(73),h},Open,L"Open",false,true);
@@ -260,6 +273,10 @@ struct Studio{
         button({x+u(34),y,u(66),h},Actual,zoom?to_wstring(lround(100*zoom))+L"%":L"Auto",false,false,open);
         button({x+u(100),y,u(34),h},Plus,L"\uE710",false,false,open,1);
         button({x+u(143),y,u(50),h},FitZoom,L"Fit",zoom==0&&open,true,open);
+        if(width>u(1020)){
+            button({x+u(208),y,u(106),h},PairView,L"Side by side",mode==PairView,true,open);
+            button({x+u(314),y,u(100),h},ColorsView,L"16 vs 256",mode==ColorsView,true,open);
+        }
         if(width>u(855)){
             button({width-u(199),y,u(89),h},Classic,L"ANSI-16",!opt.rich,true);
             button({width-u(110),y,u(99),h},Rich,L"ANSI-256",opt.rich,true);
@@ -297,7 +314,7 @@ struct Studio{
             add(r,id);y+=u(38);
         };
         section(tool==CropTool?L"Live crop preview":L"Navigator");
-        int nh=clamp((bottom-u(660))/2,bottom<u(700)?u(54):u(66),u(204));
+        int nh=clamp((bottom-u(736))/2,bottom<u(700)?u(54):u(66),u(204));
         Rect nr{x,y,span,nh};fill(nr,base);nav={};
         if(source){
             bool live=tool==CropTool&&result&&!result->frame.cells.empty();
@@ -322,10 +339,22 @@ struct Studio{
         field(L"Format",opt.rich?L"ANSI-256":L"ANSI-16",Format);
         field(L"Size",to_wstring(opt.columns)+L" × "+(opt.rows?to_wstring(opt.rows):L"Auto"),Size);
         field(L"Framing",fits[opt.fit],FitMode);
-        field(L"Blocks",opt.solid?L"Solid Edge":L"Adaptive",Blocks);
+        field(L"Preset",wide(presetNames[opt.preset]),Look);
+        field(L"Blocks",wide(styleNames[opt.style]),Blocks);
+        if(opt.style==CustomBlock)field(L"Use",wide(customNames[opt.custom]),Family);
         y+=u(4);
         section(L"Adjustments");
         for(int pos=0;pos<int(size(adjustments));pos++){
+            if(pos==3){
+                y+=u(5);
+                button({x,y,span,u(30)},Reset,L"Reset adjustments",false,true);y+=u(38);
+                field(L"Backdrop",opt.paper==0?L"Black":opt.paper==0xffffff?L"White":L"Gray",Paper);
+                button({x,y,span,u(31)},Advanced,advanced?L"−   Advanced":L"+   Advanced",advanced,true);y+=u(39);
+                if(!advanced)break;
+                field(L"Font",wide(fontNames[opt.font]),Typeface);
+                field(L"Dithering",wide(patternNames[opt.pattern]),PatternMenu);
+            }
+            if(pos==6)section(L"Tone and detail");
             int cmd=Bright+pos,v=value(cmd);
             bool selected=active==cmd;
             Rect caption{x,y,u(80),u(31)};
@@ -333,8 +362,9 @@ struct Studio{
             add(caption,LabelB+pos);
             Rect track{x+u(85),y,span-u(141),u(31)};
             fill({track.x,y+u(15),track.w,u(3)},0x555e67);
-            int k=MulDiv(v+100,track.w,200);
-            fill({track.x+min(track.w/2,k),y+u(15),abs(k-track.w/2),u(3)},aqua);
+            int low=adjustments[pos].low,zero=low?track.w/2:0;
+            int k=MulDiv(v-low,track.w,100-low);
+            fill({track.x+min(zero,k),y+u(15),abs(k-zero),u(3)},aqua);
             fill({track.x+k-u(3),y+u(9),u(7),u(15)},hot==cmd||selected?aqua:ink);
             add({track.x-u(4),y,track.w+u(8),track.h},cmd);
             Rect box{track.right()+u(9),y+u(3),u(47),u(25)};
@@ -342,10 +372,8 @@ struct Studio{
             label(box,wide(Adjustment::format(v).c_str()),selected?aqua:ink,13,DT_CENTER,3);
             add(box,ValueB+pos);y+=u(32);
         }
-        y+=u(5);
-        button({x,y,span,u(30)},Reset,L"Reset adjustments",false,true);y+=u(39);
-        field(L"Backdrop",opt.paper==0?L"Black":opt.paper==0xffffff?L"White":L"Gray",Paper);
-        scrollMax=max(0,y+scroll-by+u(4));
+        scrollMax=max(0,y+scroll-by+u(6));
+        if(scroll>scrollMax){scroll=scrollMax;invalidate();}
         if(scrollMax){
             int area=by-u(83),th=area*area/(area+scrollMax);
             fill({width-u(5),u(83)+scroll*(area-th)/scrollMax,u(4),th},0x69737f);
@@ -357,8 +385,9 @@ struct Studio{
         }
         fill({right+1,by,width-right-1,bottom-by},panel);
         fill({right,by,width-right,1},line);
-        button({x,by+u(10),span,u(40)},Export,opt.rich?L"Export ANSI-256":L"Export ANSI-16",current(),true,current());
-        button({x,by+u(57),span,u(34)},Both,L"Export Both",false,true,current());
+        button({x,by+u(10),span,u(40)},Export,output.format==CurrentANSI?(opt.rich?L"Export ANSI-256":L"Export ANSI-16"):wide(exportLabels[output.format]),current(),true,current());
+        button({x,by+u(57),span-u(84),u(34)},Both,L"Export Both",false,true,current());
+        button({x+span-u(78),by+u(57),u(78),u(34)},OutputMenu,L"Settings");
     }
     Rect getCrop(Rect r)const{
         auto b=opt.crop;if(!b.w)return r;
@@ -397,18 +426,23 @@ struct Studio{
         }
         bool ready=result&&!result->frame.cells.empty();
         bool selecting=tool==CropTool,raw=mode==Original||selecting||!ready;
-        const Image& show=raw?original():result->frame.bitmap;
+        const Image& show=raw?original():result->frame.display(blinkOff);
         int reserve=selecting?u(45):0;
         double k=zoom?zoom:min(double(max(1,canvas.w-u(34)))/show.w,double(max(1,canvas.h-u(34)-reserve))/show.h);
         int a=max(1,int(lround(show.w*k))),b=max(1,int(lround(show.h*k)));
         int dx=(a+canvas.w)/2-min(a,u(36)),dy=(b+canvas.h)/2-min(b,u(36));
         panX=clamp(panX,-dx,dx);panY=clamp(panY,-dy,dy);
         art={canvas.x+(canvas.w-a)/2+panX,canvas.y+(canvas.h-b-reserve)/2+panY,a,b};
-        if(!full)rulers(raw?show.w:result->frame.w,raw?show.h:result->frame.h);
+        bool paired=!raw&&(mode==PairView||mode==ColorsView);
+        if(paired&&!full){
+            rulers(0,0);
+            label({canvas.x,u(83),canvas.w/2,u(23)},mode==PairView?L"Original":L"ANSI-16",aqua,13,DT_CENTER);
+            label({canvas.x+canvas.w/2,u(83),canvas.w/2,u(23)},mode==ColorsView||opt.rich?L"ANSI-256":L"ANSI-16",aqua,13,DT_CENTER);
+        }else if(!full)rulers(raw?show.w:result->frame.w,raw?show.h:result->frame.h);
         int saved=SaveDC(dc);clip(canvas);
         fill({art.x+u(4),art.y+u(5),art.w,art.h},0x08090b);
         border({art.x-1,art.y-1,a+2,b+2},line);
-        blit(dc,show,art,raw&&k<1);
+        blit(dc,show,art,raw?k<1:smoothView);
         if(!raw&&(space||mode==Split)){
             int middle=art.x+int(split*a);
             int q=SaveDC(dc);clip(art);
@@ -428,9 +462,9 @@ struct Studio{
                 label({middle-u(10),canvas.y+canvas.h/2-u(16),u(20),u(32)},L"↔",base,15,DT_CENTER,1);
             }
         }
-        if(!raw&&grid&&k>=.6){
-            for(int i=0;i<=result->frame.w;i++)fill({art.x+int(i*8*k),art.y,1,b},0x393e47);
-            for(int i=0;i<=result->frame.h;i++)fill({art.x,art.y+int(i*16*k),a,1},0x393e47);
+        if(!raw&&!paired&&grid&&k>=.6){
+            for(int i=0;i<=result->frame.w;i++)fill({art.x+int(double(i)*a/result->frame.w),art.y,1,b},0x393e47);
+            for(int i=0;i<=result->frame.h;i++)fill({art.x,art.y+int(double(i)*b/result->frame.h),a,1},0x393e47);
         }
         if(selecting){
             auto r=getCrop(art);border(r,0);border({r.x-1,r.y-1,r.w+2,r.h+2},aqua);
@@ -457,7 +491,7 @@ struct Studio{
             fill({0,bottom,width,1},line);
             fill({u(13),bottom+u(11),u(8),u(8)},busy?0xffba40:0x4ddb97);
             wstring state=busy?L"Rendering  "+to_wstring(worker.progress)+L"%":note.empty()?L"Ready":note;
-            if(tool==CropTool&&!busy)state=L"Draw a selection or move it. Enter applies the crop.";
+            if(tool==CropTool&&!busy)state=opt.crop.w?L"Enter applies the crop. Esc cancels.":L"Drag to crop or export the full picture.";
             else if(!busy&&note.empty()){
                 if(hot==CropTool)state=L"Select crop  (C)";
                 if(hot==Hand)state=L"Pan the image  (H)";
@@ -472,7 +506,7 @@ struct Studio{
                 wstring summary=L"Source "+to_wstring(source->w)+L" × "+to_wstring(source->h);
                 if(result)summary+=L"     |     "+to_wstring(result->frame.w)+L" × "+to_wstring(result->frame.h)+L" cells";
                 summary+=opt.rich?L"     |     ANSI-256":L"     |     ANSI-16";
-                if(current())summary+=L"     |     "+to_wstring(result->bytes.size())+L" B";
+                if(current()&&output.format==CurrentANSI&&output.profile==0)summary+=L"     |     "+to_wstring(result->bytes.size())+L" B";
                 label({tab,bottom,width-tab-u(14),height-bottom},summary,muted,13,DT_RIGHT);
             }
         }
@@ -481,11 +515,27 @@ struct Studio{
     void load(fs::path file,int which=0){
         SetCursor(LoadCursor(nullptr,IDC_WAIT));
         try{
-            auto newSource=file.empty()?clipboardImage(w):openImage(file,which);
+            Source newSource;
+            if(artworkPath(file)){
+                auto drawing=readArtwork(file);
+                SetCursor(LoadCursor(nullptr,IDC_ARROW));
+                int columns=int(DialogBoxParamW(app,MAKEINTRESOURCE(103),w,readDialog,(LPARAM)&drawing));
+                if(columns<=0){updateCursor();return;}
+                newSource=make_shared<Image>(importGrid(drawing,columns));
+                useGrid(opt,*newSource);
+                output.title=drawing.title;output.author=drawing.author;output.group=drawing.group;
+                output.format=opt.ice&&!opt.rich?IceANSI:CurrentANSI;
+            }else{
+                newSource=file.empty()?clipboardImage(w):openImage(file,which);
+                opt.ice=output.format==IceANSI||output.format==RawBIN;
+                output.title.clear();output.author.clear();output.group.clear();
+            }
             source=newSource;flatten();input=file;page=which;
-            past.clear();future.clear();fit();mode=Ansi;tool=Hand;opt.crop={};if(opt.fit==Manual)opt.fit=Contain;
+            past.clear();future.clear();fit();mode=Ansi;tool=source->original?Hand:CropTool;
+            opt.crop={};if(opt.fit==Manual)opt.fit=Contain;
+            beforeCrop=opt;
             result.reset();scroll=0;request();
-            SetWindowTextW(w,(L"ANSI-X Studio   —   "+(file.empty()?L"Clipboard":file.filename().wstring())+L"     /     Preview 2.1").c_str());
+            SetWindowTextW(w,(L"ANSI-X Studio   —   "+(file.empty()?L"Clipboard":file.filename().wstring())+L"     /     Preview 3.1").c_str());
         }catch(exception& e){alert(wide(e.what()));}
         updateCursor();
     }
@@ -493,40 +543,56 @@ struct Studio{
         wchar_t path[32768]{};
         OPENFILENAMEW dlg{};dlg.lStructSize=sizeof(dlg);dlg.hwndOwner=w;
         dlg.lpstrFile=path;dlg.nMaxFile=32768;dlg.Flags=OFN_FILEMUSTEXIST|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
-        dlg.lpstrFilter=L"Images\0*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff;*.webp;*.pcx;*.tga\0All files\0*.*\0";
+        dlg.lpstrFilter=L"Images and static artwork\0*.ans;*.clr;*.ice;*.asc;*.bin;*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff;*.webp;*.pcx;*.tga\0All files\0*.*\0";
         if(GetOpenFileNameW(&dlg))load(path);
     }
     void write(bool both){
-        if(!current()||tool==CropTool){status(L"Finish the crop and wait for a full render before exporting.");return;}
-        wstring name=wide(defaultName(opt.rich,both));
-        wchar_t path[32768]{};wcscpy_s(path,name.c_str());OPENFILENAMEW dlg{};
-        dlg.hwndOwner=w;dlg.lStructSize=sizeof(dlg);dlg.lpstrFile=path;dlg.nMaxFile=32768;
-        dlg.lpstrDefExt=L"ans";dlg.Flags=OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
-        dlg.lpstrTitle=both?L"Export Both — choose the ANSI-16 filename":L"Export ANSI artwork";
-        dlg.lpstrFilter=L"ANSI artwork (*.ans)\0*.ans\0";
-        if(!GetSaveFileNameW(&dlg))return;
+        if(!current()){status(L"Finish the crop and wait for a full render before exporting.");return;}
         try{
-            fs::path out(path);
-            if(_wcsicmp(out.extension().c_str(),L".ans")){alert(L"Choose an .ans filename. Source images cannot be overwritten.");return;}
-            fs::path other=out.parent_path()/(out.stem().wstring()+L"-256.ans");
-            bool a=fs::exists(out),b=both&&fs::exists(other);
-            if(!input.empty()&&((a&&fs::equivalent(input,out))||(b&&fs::equivalent(input,other)))){
-                alert(L"Choose a different name from the original image.");return;
+            auto d=output;
+            if(both)d.format=CurrentANSI;
+            auto pick=[&](fs::path initial,const wchar_t* caption)->fs::path{
+                vector<wchar_t> buf(32768);
+                if(initial.native().size()>=buf.size())throw runtime_error("Shorten the output path.");
+                copy(initial.native().begin(),initial.native().end(),buf.begin());
+                OPENFILENAMEW dlg{};dlg.lStructSize=sizeof(dlg);dlg.hwndOwner=w;
+                dlg.lpstrFile=buf.data();dlg.nMaxFile=DWORD(buf.size());
+                auto ext=wide(extensions[d.format]+1);
+                dlg.lpstrDefExt=ext.c_str();dlg.Flags=OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
+                dlg.lpstrTitle=caption;
+                const wchar_t* filters[]={L"ANSI artwork (*.ans, *.clr)\0*.ans;*.clr\0",L"iCE artwork (*.ans, *.ice)\0*.ans;*.ice\0",L"ASCII text (*.asc)\0*.asc\0",L"Binary text (*.bin)\0*.bin\0",L"PNG image (*.png)\0*.png\0",L"Spitfire artwork (*.clr)\0*.clr\0"};
+                dlg.lpstrFilter=filters[d.format];
+                return GetSaveFileNameW(&dlg)?fs::path(buf.data()):fs::path{};
+            };
+            auto name=d.format==CurrentANSI?wide(defaultName(opt.rich,both)):L"ansi-x"+wide(extensions[d.format]);
+            auto out=pick(name,both?L"Export Both — choose the ANSI-16 filename":L"Export artwork");
+            if(out.empty())return;
+            validateTarget(out,input,d.format);
+            auto other=pairedPath(out,d);
+            if(both){
+                if(d.ask)other=pick(other,L"Export Both — choose the ANSI-256 filename");
+                if(other.empty())return;
+                validateTarget(other,input,CurrentANSI,out);
             }
+            bool a=fs::exists(out),b=both&&fs::exists(other);
             if(a||b){
                 wstring prompt=L"Replace existing artwork?\n";
-                if(a)prompt+=L"\n"+out.wstring();if(b)prompt+=L"\n"+other.wstring();
+                if(a)prompt+=L"\n"+out.wstring();
+                if(b)prompt+=L"\n"+other.wstring();
                 if(MessageBoxW(w,prompt.c_str(),title,MB_YESNO|MB_ICONWARNING|MB_DEFBUTTON2)!=IDYES)return;
             }
             SetCursor(LoadCursor(nullptr,IDC_WAIT));
+            auto o=opt;
+            if(both)o.rich=false;
+            auto first=deliver(*source,o,d);
+            string second;
+            if(both){o.rich=true;second=deliver(*source,o,d);}
+            saveAnsi(out,first,a);
             if(both){
-                auto extra=opt;extra.rich=!opt.rich;
-                auto data=encode(convert(*source,extra));
-                saveAnsi(out,opt.rich?data:result->bytes,a);
-                try{saveAnsi(other,opt.rich?result->bytes:data,b);}
-                catch(...){alert(L"ANSI-16 saved. Could not save the ANSI-256 file. Check the destination.");return;}
-                status(L"Saved "+out.filename().wstring()+L" and "+other.filename().wstring());
-            }else{saveAnsi(out,result->bytes,a);status(L"Saved "+out.filename().wstring());}
+                try{saveAnsi(other,second,b);}
+                catch(...){throw runtime_error("ANSI-16 saved. Could not save ANSI-256. Check the destination.");}
+            }
+            status(L"Saved "+out.filename().wstring()+(both?L" and "+other.filename().wstring():L""));
         }catch(exception& e){alert(wide(e.what()));}
         updateCursor();
     }
@@ -539,21 +605,27 @@ struct Studio{
         switch(id){
         case File:
             item(Open,L"&Open image…\tCtrl+O");item(Paste,L"&Paste image\tCtrl+V");sep();
-            item(Export,L"&Export artwork…\tCtrl+E",false,current());
+            item(OutputMenu,L"Export &settings…\tCtrl+Shift+S");item(Export,L"&Export artwork…\tCtrl+E",false,current());
             item(Both,L"Export &Both…\tCtrl+Shift+E",false,current());sep();item(Quit,L"E&xit\tCtrl+Q");break;
         case Edit:
             item(Undo,L"Undo\tCtrl+Z",false,!past.empty());item(Redo,L"Redo\tCtrl+Y",false,!future.empty());sep();
             item(CropTool,L"Crop source\tC",false,open);item(Reset,L"Reset adjustments");item(Smart,L"Smart Preview",smart);break;
         case View:
             item(Original,L"Original",mode==Original,open);item(Split,L"Split",mode==Split,open);item(Ansi,L"ANSI",mode==Ansi,open);
+            item(PairView,L"Side by side",mode==PairView,open);item(ColorsView,L"ANSI-16 vs ANSI-256",mode==ColorsView,open);
             sep();item(FitZoom,L"Fit to window\tCtrl+0");item(Actual,L"Actual size\tCtrl+1");
-            item(Grid,L"Character grid\tCtrl+G",grid);item(Side,L"Settings panel\tTab",side);item(Full,L"Full screen\tF11");break;
-        case Help:item(Keys,L"Quick guide\tF1");item(About,L"About ANSI-X Studio");break;
+            item(Grid,L"Character grid\tCtrl+G",grid);item(Side,L"Settings panel\tTab",side);item(Full,L"Full screen\tF11");sep();
+            item(BlockyView,L"Blocky scaling",!smoothView);item(SmoothView,L"Smooth scaling",smoothView);break;
+        case Help:item(Keys,L"Quick guide\tF1");item(CheckUpdates,L"Check for Updates");item(About,L"About ANSI-X Studio");break;
         case Size:
             for(int j=0;j<8;j++)item(SizeCmd+j,sizes[j],j<7&&widths[j]==opt.columns&&rows[j]==opt.rows);
             break;
         case FitMode:for(int j=0;j<4;j++)item(FitCmd+j,fits[j],opt.fit==j,j<3||open);break;
-        case Blocks:item(BlockCmd,L"Adaptive",!opt.solid);item(BlockCmd+1,L"Solid Edge",opt.solid);break;
+        case Blocks:for(int j=0;j<7;j++)item(BlockCmd+j,wide(styleNames[j]),j==opt.style);break;
+        case Look:for(int j=0;j<8;j++)item(LookCmd+j,wide(presetNames[j]),j==opt.preset);break;
+        case PatternMenu:for(int j=0;j<8;j++)item(DitherCmd+j,wide(patternNames[j]),j==opt.pattern);break;
+        case Typeface:for(int j=0;j<5;j++)item(FontCmd+j,wide(fontNames[j]),j==opt.font);break;
+        case Family:for(int j=0;j<5;j++)item(FamilyCmd+j,wide(customNames[j]),j==opt.custom);break;
         case Format:item(Classic,L"ANSI-16",!opt.rich);item(Rich,L"ANSI-256",opt.rich);break;
         case Paper:item(130,L"Black",opt.paper==0);item(131,L"Gray",opt.paper==0x808080);item(132,L"White",opt.paper==0xffffff);break;
         }
@@ -587,7 +659,7 @@ struct Studio{
     Options beforeCrop{};
     void endCrop(bool apply){
         if(tool!=CropTool)return;
-        auto selection=opt.crop;opt=beforeCrop;
+        auto selection=opt.crop;if(opt.fit==Manual)opt=beforeCrop;
         if(apply&&selection.w){
             record();opt.crop=selection;opt.fit=Manual;
         }
@@ -595,15 +667,31 @@ struct Studio{
     }
     void command(int c){
         if(c==None)return;
+        if(c==BlockyView||c==SmoothView){smoothView=c==SmoothView;invalidate();return;}
         if(c==Side||c==CropTool||c==Open||c==FitCmd+3)active=0;
-        if(c==File||c==Edit||c==View||c==Help||c==Blocks||c==FitMode||c==Size||c==Format||c==Paper){popup(c);return;}
+        if(c==Advanced){advanced=!advanced;scroll=advanced?u(355):0;invalidate();return;}
+        if(c==OutputMenu){
+            auto d=output;
+            if(DialogBoxParamW(app,MAKEINTRESOURCE(102),w,outputDialog,(LPARAM)&d)==1){
+                output=d;opt.ice=d.format==IceANSI||d.format==RawBIN;
+                if(opt.ice)opt.rich=false;
+                if(source)request();
+                invalidate();
+            }
+            return;
+        }
+        if(c==CheckUpdates){
+            if(updates.start()){status(L"Checking GitHub for updates...");SetTimer(w,7,150,nullptr);}
+            return;
+        }
+        if(c==Look||c==PatternMenu||c==Typeface||c==Family||c==File||c==Edit||c==View||c==Help||c==Blocks||c==FitMode||c==Size||c==Format||c==Paper){popup(c);return;}
         if(c==Keys){
-            MessageBoxW(w,L"Open an image or drop it on the canvas. Select a size, framing and block style. Wait for Ready, then export.\n\n"
-                L"C   Draw a crop. Drag inside to move, or drag the corners.\nEnter   Apply crop     Esc   Cancel crop\nH   Pan     Mouse wheel   Zoom     Space   Original\n"
+            MessageBoxW(w,L"Open images or static .ans, .clr, .ice, .asc or .bin artwork. Ctrl+Shift+S opens Export settings. Choose a preset, then fine-tune it under Advanced. View compares the source or color modes. Wait for Ready, then export.\n\n"
+                L"Drag to crop or export the whole picture. C reopens Crop. Drag inside to move, or drag the corners.\nEnter   Apply crop     Esc   Cancel crop\nH   Pan     Mouse wheel   Zoom     Space   Original\n"
                 L"Ctrl+0   Fit     Ctrl+1   Actual size     Ctrl+G   Grid\nTab   Toggle panel     F11   Full screen\nCtrl+Z / Y   Undo / redo     Ctrl+V   Paste\n"
                 L"Ctrl+E   Export     Ctrl+Shift+E   Export Both     Ctrl+Q   Exit\n\nScroll over the settings panel for more controls. Click a number to type. Enter applies, Esc cancels.\nLeft / Right or wheel: 1 step. Shift+arrow: 10. Double-click a slider to reset. Use a matching terminal width for artwork of 80 columns or wider.",title,MB_OK);return;
         }
-        if(c==About){MessageBoxW(w,L"ANSI-X Studio   /   Preview 2.1\nPublic Windows build  •  "
+        if(c==About){MessageBoxW(w,L"ANSI-X Studio   /   Preview 3.1\nPublic Windows build  •  "
 #ifdef _WIN64
         L"x64"
 #else
@@ -626,9 +714,12 @@ struct Studio{
             opt.fit=Manual;tool=CropTool;fit();invalidate();return;
         }
         if(tool==CropTool)endCrop(c!=Hand&&c!=Original);
-        if(c==Hand||c==Nav||c==Original||c==Ansi||c==Split){
+        if(c==Hand||c==Nav||c==Original||c==Ansi||c==Split||c==PairView||c==ColorsView){
+            int prior=mode;
             if(c!=Hand){mode=c==Nav?Original:c;fit();}
-            tool=Hand;invalidate();return;
+            tool=Hand;
+            if(prior!=mode&&(prior==PairView||prior==ColorsView||mode==PairView||mode==ColorsView))request();
+            invalidate();return;
         }
         if(c==Undo||c==Redo){
             auto &from=c==Undo?past:future,&to=c==Undo?future:past;
@@ -642,10 +733,17 @@ struct Studio{
             fit();
         }else if(c>=FitCmd&&c<FitCmd+3){
             n.fit=Fit(c-FitCmd);n.crop={};fit();
-        }else if(c==Classic||c==Rich)n.rich=c==Rich;
-        else if(c==BlockCmd||c==BlockCmd+1)n.solid=c==BlockCmd+1;
+        }else if(c==Classic||c==Rich){
+            if(output.format==IceANSI||output.format==RawBIN)output.format=CurrentANSI;
+            n.rich=c==Rich;n.ice=false;
+        }
+        else if(c>=BlockCmd&&c<BlockCmd+7)n.style=c-BlockCmd;
+        else if(c>=LookCmd&&c<LookCmd+8)applyPreset(n,c-LookCmd);
+        else if(c>=DitherCmd&&c<DitherCmd+8)n.pattern=c-DitherCmd;
+        else if(c>=FontCmd&&c<FontCmd+5){n.font=c-FontCmd;fit();}
+        else if(c>=FamilyCmd&&c<FamilyCmd+5)n.custom=c-FamilyCmd;
         else if(c>=130&&c<=132)n.paper=c==130?0:c==131?0x808080:0xffffff;
-        else if(c==Reset)n.brightness=n.contrast=n.saturation=0;
+        else if(c==Reset){for(auto& item:adjustments)n.*item.member=item.initial;}
         else if(c>=ValueB&&c<=ValueS){beginEdit(adjustmentId(c));return;}
         else return;
         if(source)record();bool changedPaper=opt.paper!=n.paper;opt=n;if(changedPaper)flatten();if(mode==Original)mode=Ansi;request();invalidate();
@@ -667,8 +765,9 @@ struct Studio{
         if(drag==ResizeBar){panelWidth=clamp(int((width-x)/scale),260,430);scroll=0;}
         if(drag==Divider)split=clamp(double(x-art.x)/art.w,.01,.99);
         if(drag>=Bright&&drag<=Sat){
-            if(!sliderChanged&&x==bx&&abs(x-slider.x-MulDiv(value(drag)+100,slider.w,200))<=u(4))return;
-            int n=adjustments[drag-Bright].limit(MulDiv(x-slider.x,200,max(1,slider.w))-100);
+            int low=adjustments[drag-Bright].low;
+            if(!sliderChanged&&x==bx&&abs(x-slider.x-MulDiv(value(drag)-low,slider.w,100-low))<=u(4))return;
+            int n=adjustments[drag-Bright].limit(MulDiv(x-slider.x,100-low,max(1,slider.w))+low);
             if(n!=value(drag)&&!sliderChanged){record();sliderChanged=true;}
             if(value(drag)!=n){value(drag)=n;request(true);}
         }
@@ -698,6 +797,7 @@ struct Studio{
             if(!source){open();return;}
             drag=MoveImage;
             if(!middle&&tool==CropTool&&art.hit(x,y)){
+                if(opt.fit!=Manual){beforeCrop=opt;opt.fit=Manual;}
                 startX=imgX(x);startY=imgY(y);firstCrop=opt.crop;
                 auto rr=getCrop(art);drag=DrawCrop;
                 if(firstCrop.w){
@@ -727,6 +827,7 @@ struct Studio{
         }
         if(GetKeyState(VK_CONTROL)<0){
             switch(key){
+            case 'S':if(GetKeyState(VK_SHIFT)<0)command(OutputMenu);break;
             case 'O':command(Open);break;case 'V':command(Paste);break;
             case 'E':command(GetKeyState(VK_SHIFT)<0?Both:Export);break;
             case 'Z':command(Undo);break;case 'Y':command(Redo);break;
@@ -794,7 +895,21 @@ struct Studio{
         case WM_KEYDOWN:if(wp==VK_LEFT||wp==VK_RIGHT||!(lp&(1<<30)))key(int(wp));return 0;
         case WM_KEYUP:case WM_KILLFOCUS:if(space&&(wp==VK_SPACE||msg==WM_KILLFOCUS)){space=false;invalidate();}return 0;
         case rendered:finished();return 0;
-        case WM_TIMER:if(busy)invalidate();return 0;
+        case WM_TIMER:
+            if(wp==8){
+                if(result&&result->frame.hidden.w&&!IsIconic(w)&&tool!=CropTool&&mode!=Original){
+                    blinkOff=!blinkOff;
+                    auto area=canvas.native();InvalidateRect(w,&area,FALSE);
+                }
+                return 0;
+            }
+            if(wp==7&&updates.ready()){
+                KillTimer(w,7);status(L"");
+                auto msgText=wide(updates.result().c_str())+L"\n\nOpen the GitHub releases page?";
+                if(MessageBoxW(w,msgText.c_str(),L"Check for Updates",MB_YESNO|MB_DEFBUTTON2|MB_ICONINFORMATION)==IDYES)
+                    ShellExecuteW(w,L"open",wide(releasesPage).c_str(),nullptr,nullptr,SW_SHOWNORMAL);
+            }
+            if(busy)invalidate();return 0;
         case WM_CLOSE:
             WritePrivateProfileStringW(L"Studio",L"Indexed",opt.rich?L"1":L"0",ini.c_str());
             WritePrivateProfileStringW(L"Studio",L"SmartPreview",smart?L"1":L"0",ini.c_str());

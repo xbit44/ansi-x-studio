@@ -25,7 +25,7 @@ target_compile_definitions(studio PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _U
 target_include_directories(studio PUBLIC src PRIVATE "${WEBP_SRC}/src")
 target_link_libraries(studio PUBLIC webpdecoder ole32 windowscodecs gdi32)
 add_executable(ANSI-X WIN32 src/main.cpp src/app.rc)
-target_link_libraries(ANSI-X PRIVATE studio comdlg32 shell32 dwmapi user32 comctl32)
+target_link_libraries(ANSI-X PRIVATE studio comdlg32 shell32 dwmapi user32 comctl32 winhttp)
 add_executable(checks tests/checks.cpp)
 target_link_libraries(checks PRIVATE studio)
 foreach(t studio ANSI-X checks)

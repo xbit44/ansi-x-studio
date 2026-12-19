@@ -1,4 +1,5 @@
 #include "engine.h"
+#include "quality.h"
 #include <windows.h>
 #include <objbase.h>
 #include <cmath>
@@ -17,16 +18,17 @@ int wmain(int argc,wchar_t** argv){
             auto im=openImage(entry.path());
             string name=entry.path().stem().string();
             cout<<name<<" "<<im->w<<" x "<<im->h<<endl;samples++;
+            qualityChecks(*im,root/"quality",name);
             for(auto dims:{pair{79,0},pair{80,0},pair{80,24},pair{80,25},pair{80,50},pair{132,0},pair{160,0},pair{58,36}}){
                 for(int v=0;v<4;v++){
-                    Options o;o.columns=dims.first;o.rows=dims.second;o.solid=(v&1)!=0;o.rich=(v&2)!=0;
+                    Options o;o.columns=dims.first;o.rows=dims.second;o.style=(v&1)?SolidEdge:Adaptive;o.rich=(v&2)!=0;
                     Frame out=convert(*im,o);
                     check(out.w==dims.first&&out.h==(o.rows?o.rows:max(1,int(lround(out.w*im->h/(2.*im->w))))));
-                    auto prefix=name+(o.rows?"_":"_auto_")+to_string(out.w)+"x"+to_string(out.h)+"_"+(o.solid?"solid":"adaptive")+(o.rich?"256":"16");
+                    auto prefix=name+(o.rows?"_":"_auto_")+to_string(out.w)+"x"+to_string(out.h)+"_"+(o.style==SolidEdge?"solid":"adaptive")+(o.rich?"256":"16");
                     auto data=encode(out);
                     saveAnsi(root/(prefix+".ans"),data,true);
                     ofstream ref(root/(prefix+".grid"),ios::binary);
-                    ref.write((char*)out.cells.data(),out.cells.size()*sizeof(Cell));check(bool(ref));
+                    for(auto c:out.cells){ref.put(char(c.ch));ref.put(char(c.fg));ref.put(char(c.bg));}check(bool(ref));
                     count++;
                 }
             }

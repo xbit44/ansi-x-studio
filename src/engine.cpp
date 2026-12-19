@@ -1,4 +1,8 @@
 #include <climits>
+#include <fstream>
+#include <ctime>
+#include <cctype>
+#include <cstring>
 #include "engine.h"
 #include <algorithm>
 #include <array>
@@ -26,9 +30,27 @@ Geometry geometry(const Image& src,const Options& o) {
     if(o.rows && o.fit!=Stretch) dx=dy=(o.fit==Cover?min(dx,dy):max(dx,dy));
     return {w,h,r.x+(r.w-2*w*dx)*.5,r.y+(r.h-4*h*dy)*.5,dx,dy,r};
 }
+void applyPreset(Options& o,int preset){
+    // Keep placement, output format, backdrop and terminal preview independent.
+    Options n;
+    n.columns=o.columns;n.rows=o.rows;n.fit=o.fit;n.crop=o.crop;
+    n.rich=o.rich;n.ice=o.ice;n.paper=o.paper;n.font=o.font;
+    n.preset=preset;
+    switch(preset){
+    case Photograph:n.style=SoftShade;n.detail=18;n.shadows=10;n.strength=42;break;
+    case Logo:n.style=SolidEdge;n.contrast=18;n.saturation=12;n.detail=24;break;
+    case Cartoon:n.style=SolidEdge;n.contrast=9;n.saturation=18;n.detail=14;n.shadows=6;break;
+    case PixelArt:n.style=HalfBlock;n.saturation=6;break;
+    case ClassicAnsi:n.style=RetroBlend;n.contrast=8;n.strength=45;break;
+    case HighDetail:n.detail=55;n.contrast=5;n.guard=85;n.strength=32;break;
+    case SmallScreen:n.detail=72;n.contrast=8;n.shadows=12;n.saturation=8;n.guard=90;break;
+    }
+    o=n;
+}
 namespace {
 struct RGB {
     int r,g,b;
+    RGB operator-(RGB c)const{return {r-c.r,g-c.g,b-c.b};}
     RGB operator+(RGB c)const{return {r+c.r,g+c.g,b+c.b};}
     RGB operator*(int k)const{return {r*k,g*k,b*k};}
     RGB operator/(int k)const{return {(r+k/2)/k,(g+k/2)/k,(b+k/2)/k};}
@@ -41,9 +63,15 @@ int distance2(RGB a,RGB b){
 }
 int level(int x){return x<48?0:min(5,(x-35)/40);}
 struct Matcher {
-    bool rich,solid;
+    bool rich,ice,horizontal,vertical,shades;
+    int texture;
     RGB ink[256]{};
-    Matcher(bool indexed,bool flat):rich(indexed),solid(flat){
+    explicit Matcher(const Options& o):rich(o.rich),ice(o.ice){
+        horizontal=o.style!=FullBlock&&(o.style!=CustomBlock||o.custom==0||o.custom==2);
+        vertical=o.style!=FullBlock&&o.style!=HalfBlock&&(o.style!=CustomBlock||o.custom==1||o.custom==3);
+        shades=o.style==Adaptive||o.style==SoftShade||o.style==RetroBlend||
+               (o.style==CustomBlock&&(o.custom<=1||o.custom==4));
+        texture=o.style==SoftShade?1:o.style==RetroBlend?2:0;
         for(int n=0;n<256;n++) ink[n]=unpack(palette(n,rich));
     }
     int nearest(RGB c,bool background=false)const{
@@ -53,7 +81,7 @@ struct Matcher {
             return distance2(c,ink[k])<=distance2(c,ink[grey])?k:grey;
         }
         int chosen=0,d=INT_MAX;
-        for(int n=0;n<(background?8:16);n++){
+        for(int n=0;n<(background&&!ice?8:16);n++){
             int e=distance2(c,ink[n]); if(e<d){chosen=n;d=e;}
         }
         return chosen;
@@ -72,17 +100,18 @@ struct Matcher {
             int err=distance2(x,ink[f])+distance2(y,ink[f])+distance2(z,ink[g])+distance2(w,ink[g])+950;
             if(err<best){best=err;choice={uint8_t(ch),uint8_t(f),uint8_t(g)};}
         };
-        edge(a,b,c,d,223);edge(c,d,a,b,220);edge(a,c,b,d,221);edge(b,d,a,c,222);
-        if(!solid && best>variance+1800){
+        if(horizontal){edge(a,b,c,d,223);edge(c,d,a,b,220);}
+        if(vertical){edge(a,c,b,d,221);edge(b,d,a,c,222);}
+        if(shades && best>variance+(texture?400:1800)){
             // Approximate smooth, intermediate tones with a sparse halftone.
             // Penalize high contrast pairs so flat shadows stay quiet.
             auto tone=[&](int f,int g,int amount){
                 RGB mix=(ink[f]*amount+ink[g]*(4-amount))/4;
-                int err=variance+4*distance2(mean,mix)+distance2(ink[f],ink[g])/10+1900;
+                int err=variance+4*distance2(mean,mix)+distance2(ink[f],ink[g])/(texture==2?80:texture?22:10)+(texture?450:1900);
                 if(err<best){best=err;choice={uint8_t(175+amount),uint8_t(f),uint8_t(g)};}
             };
             if(!rich){
-                for(int f=0;f<16;f++)for(int g=0;g<8;g++)if(f!=g)
+                for(int f=0;f<16;f++)for(int g=0;g<(ice?16:8);g++)if(f!=g)
                     for(int k=1;k<=3;k++)tone(f,g,k);
             }else{
                 for(int k=1;k<=3;k++){
@@ -96,6 +125,42 @@ struct Matcher {
         return choice;
     }
 };
+RGB limited(RGB c){
+    return {clamp(c.r,0,255),clamp(c.g,0,255),clamp(c.b,0,255)};
+}
+struct ToneCurve {
+    bool active;
+    int lut[256]{};
+    explicit ToneCurve(const Options& o):active(o.gamma||o.shadows||o.highlights||o.warmth){
+        if(!active)return;
+        double power=exp2(-o.gamma/100.);
+        for(int i=0;i<256;++i){
+            double t=pow(i/255.,power);
+            lut[i]=clamp(int(lround(255*t+(o.shadows*(1-t)+o.highlights*t)*3*t*(1-t))),0,255);
+        }
+    }
+    RGB apply(RGB c,int warmth)const{
+        if(!active)return c;
+        int w=warmth/2;
+        return limited({lut[c.r]+w,lut[c.g],lut[c.b]-w});
+    }
+};
+// Ordered thresholds in [-32,32]. Expand the 2x2 rank matrix by bit pairs.
+int threshold(int x,int y,int size){
+    int n=0;
+    for(int s=1;s<size;s*=2)
+        n=n*4+(((x^y)&s)?2:0)+((y&s)?1:0);
+    return (2*n+1)*32/(size*size)-32;
+}
+int patternFor(const Options& o){
+    if(!o.strength)return Disabled;
+    if(o.pattern!=Automatic)return o.pattern;
+    if(o.style==SolidEdge)return Disabled;
+    if(o.style==RetroBlend)return Ordered4;
+    if(o.style==SoftShade)return Floyd;
+    if(o.preset==HighDetail)return Sierra;
+    return Disabled;
+}
 RGB sample(const Image& src,const Options& o,const Geometry& g,int x,int y,bool draft){
     // Pixel-area integration keeps thin source details when reducing to 80 columns.
     double l=g.x+x*g.sx,t=g.y+y*g.sy,r=l+g.sx,b=t+g.sy;
@@ -124,15 +189,14 @@ RGB sample(const Image& src,const Options& o,const Geometry& g,int x,int y,bool 
     };
     return {adjust(R),adjust(G),adjust(B)};
 }
-bool mark(int ch,int x,int y){
-    switch(ch){
-    case 219:return true;case 220:return y>=8;case 223:return y<8;
-    case 221:return x<4;case 222:return x>=4;
-    case 176:return (x+2*y)%4==0;
-    case 177:return (x+y)%2==0;
-    case 178:return (x+2*y)%4!=0;
-    default:return false;
-    }
+#include "glyphs.inc"
+bool mark(int ch,int x,int y,int width,int height){
+    // VGA repeats column eight for line graphics in nine-dot mode.
+    if(width==9&&x==8&&(ch<192||ch>223))return false;
+    int bit=7-(width==9?min(7,x):x*8/width);
+    auto row=height==14?vga14[ch][y]:height==8?vga8[ch][y]:vga16[ch][y*16/height];
+    return (row>>bit)&1;
+
 }
 }
 Frame convert(const Image& src,const Options& o,const atomic<unsigned>* ticket,unsigned id,atomic<int>* progress,bool draft){
@@ -141,74 +205,132 @@ Frame convert(const Image& src,const Options& o,const atomic<unsigned>* ticket,u
     out.w=geo.w;out.h=geo.h;out.rich=o.rich;
     out.cells.resize(out.w*out.h);
     Image& bm=out.bitmap;
-    bm.w=out.w*8;bm.h=out.h*16;bm.pixels.resize(bm.w*bm.h);
-    Matcher matcher(o.rich,o.solid);
+    const int cw=fontWidths[o.font],ch=fontHeights[o.font];
+    bm.w=out.w*cw;bm.h=out.h*ch;bm.pixels.resize(bm.w*bm.h);
+    if(src.original && o.columns==src.original->w && out.h==src.original->h &&
+       o.fit!=Manual && o.preset==Auto && o.style==Adaptive && o.pattern==Automatic &&
+       !o.brightness&&!o.contrast&&!o.saturation&&!o.detail&&!o.warmth&&!o.gamma&&!o.shadows&&!o.highlights){
+        out.cells=src.original->cells;
+        auto mapColor=[&](int v,bool bg)->uint8_t{
+            if(o.rich==src.original->rich&&(o.rich||!bg||o.ice||!src.original->ice||v<8))return uint8_t(v);
+            auto color=unpack(palette(v,src.original->rich));
+            if(o.rich){
+                int k=16+level(color.r)*36+level(color.g)*6+level(color.b);
+                int grey=232+clamp((color.lum()-3)/10,0,23);
+                return uint8_t(distance2(color,unpack(palette(k,true)))<=distance2(color,unpack(palette(grey,true)))?k:grey);
+            }
+            int best=INT_MAX,pick=0;
+            for(int j=0;j<(bg&&!o.ice?8:16);j++){
+                auto d=distance2(color,unpack(dos[j]));
+                if(d<best){pick=j;best=d;}
+            }
+            return uint8_t(pick);
+        };
+        for(int y=0;y<out.h;y++)for(int x=0;x<out.w;x++){
+            auto& c=out.cells[y*out.w+x];
+            c.fg=mapColor(c.fg,false);c.bg=mapColor(c.bg,true);
+            if(o.ice&&!o.rich)c.blink=false;
+            for(int j=0;j<ch;j++)for(int i=0;i<cw;i++)
+                bm.pixels[(ch*y+j)*bm.w+cw*x+i]=palette(mark(c.ch,i,j,cw,ch)?c.fg:c.bg,o.rich);
+        }
+        if(any_of(out.cells.begin(),out.cells.end(),[](Cell c){return c.blink;})){
+            out.hidden=bm;
+            for(int i=0;i<int(out.cells.size());i++){
+                auto c=out.cells[i];
+                if(!c.blink)continue;
+                for(int j=0;j<ch;j++)
+                    fill_n(&out.hidden.pixels[(i/out.w*ch+j)*bm.w+i%out.w*cw],cw,palette(c.bg,o.rich));
+            }
+        }
+        return out;
+    }
+    Matcher matcher(o);
+    ToneCurve curve(o);
     atomic<int> row=0,done=0;
     auto cancelled=[&]{return ticket&&ticket->load()!=id;};
+    const int pattern=patternFor(o);
+    const bool diffuse=pattern>=Floyd;
+    const int pitch=2*out.w;
+    auto sampleQuad=[&](int i,int j){
+        RGB a=sample(src,o,geo,i,2*j,draft),b=sample(src,o,geo,i,2*j+1,draft);
+        return curve.apply((a+b)/2,o.warmth);
+    };
+    // Local contrast at the final resolution keeps thin features visible
+    // without sharpening the original multi-megapixel image.
+    vector<RGB> samples;
+    if(o.detail){
+        samples.resize(2*out.h*pitch);
+        for(int j=0;j<2*out.h;++j){
+            if(cancelled())return {};
+            for(int i=0;i<pitch;++i)samples[j*pitch+i]=sampleQuad(i,j);
+        }
+    }
+    auto quad=[&](int i,int j){
+        if(!o.detail)return sampleQuad(i,j);
+        int k=j*pitch+i;
+        RGB center=samples[k];
+        RGB around=(samples[k-(i>0)]+samples[k+(i+1<pitch)]+
+                    samples[k-(j?pitch:0)]+samples[k+(j+1<2*out.h?pitch:0)])/4;
+        auto scaled=[&](int n){return clamp(n*o.detail/100,-68,68);};
+        RGB diff=center-around;
+        return limited(center+RGB{scaled(diff.r),scaled(diff.g),scaled(diff.b)});
+    };
+    // Diffusion has a row dependency. Other methods are parallel and share
+    // no mutable error buffers. Three rows suffice for the Atkinson stencil.
+    vector<RGB> errors(diffuse?3*out.w:0);
     auto run=[&]{
         while(!cancelled()){
             int y=row++;if(y>=out.h)break;
-            for(int x=0;x<out.w;x++){
+            int dir=diffuse&&(y&1)?-1:1;
+            for(int col=0;col<out.w;col++){
                 if(cancelled())return;
-                auto q=[&](int i,int j){
-                    return (sample(src,o,geo,2*x+i,4*y+j,draft)+sample(src,o,geo,2*x+i,4*y+j+1,draft))/2;
-                };
-                Cell cell=matcher.pick(q(0,0),q(1,0),q(0,2),q(1,2));
+                int x=dir==1?col:out.w-1-col;
+                RGB a=quad(2*x,2*y),b=quad(2*x+1,2*y),c=quad(2*x,2*y+1),d=quad(2*x+1,2*y+1);
+                if(pattern!=Disabled){
+                    int spread=max({distance2(a,b),distance2(c,d),distance2(a,c),distance2(b,d)});
+                    int edge=min(100,spread/160);
+                    int gain=o.strength*(100-o.guard*edge/100)*(100-o.flatness*(100-edge)/100)/10000;
+                    RGB offset{};
+                    if(diffuse){
+                        auto& e=errors[y%3*out.w+x];
+                        offset={e.r*gain/100,e.g*gain/100,e.b*gain/100};e={};
+                    }else{
+                        int v=threshold(x,y,2<<(pattern-Ordered2))*gain/(o.rich?200:65);
+                        offset={v,v,v};
+                    }
+                    a=limited(a+offset);b=limited(b+offset);c=limited(c+offset);d=limited(d+offset);
+                }
+                Cell cell=matcher.pick(a,b,c,d);
+                if(diffuse){
+                    int amount=cell.ch==32?0:cell.ch==219?4:cell.ch<179?cell.ch-175:2;
+                    RGB actual=(matcher.ink[cell.fg]*amount+matcher.ink[cell.bg]*(4-amount))/4;
+                    RGB e=(a+b+c+d)/4-actual;
+                    auto send=[&](int dx,int dy,int weight){
+                        int xx=x+dir*dx;
+                        if(xx<0||xx>=out.w)return;
+                        auto& dest=errors[(y+dy)%3*out.w+xx];
+                        dest=dest+RGB{e.r*weight/16,e.g*weight/16,e.b*weight/16};
+                    };
+                    if(pattern==Floyd){send(1,0,7);send(-1,1,3);send(0,1,5);send(1,1,1);}
+                    if(pattern==Atkinson){send(1,0,2);send(2,0,2);send(-1,1,2);send(0,1,2);send(1,1,2);send(0,2,2);}
+                    if(pattern==Sierra){send(1,0,8);send(-1,1,4);send(0,1,4);}
+                }
                 out.cells[y*out.w+x]=cell;
                 Pixel fg=palette(cell.fg,o.rich),bg=palette(cell.bg,o.rich);
-                for(int j=0;j<16;j++)for(int i=0;i<8;i++)
-                    bm.pixels[(16*y+j)*bm.w+x*8+i]=mark(cell.ch,i,j)?fg:bg;
+                for(int j=0;j<ch;j++)for(int i=0;i<cw;i++)
+                    bm.pixels[(ch*y+j)*bm.w+x*cw+i]=mark(cell.ch,i,j,cw,ch)?fg:bg;
             }
             if(progress)*progress=++done*100/out.h;
         }
     };
     array<thread,3> pool;
-    unsigned count=clamp(thread::hardware_concurrency(),1u,4u);
+    unsigned count=diffuse?1u:clamp(thread::hardware_concurrency(),1u,4u);
     try{for(unsigned i=1;i<count;i++)pool[i-1]=thread(run);}catch(const system_error&){}
     run();
     for(auto& worker:pool)if(worker.joinable())worker.join();
     return cancelled()?Frame{}:std::move(out);
 }
-string encode(const Frame& frame){
-    string raw="\033[0m";
-    int fg=-1,bg=-1;
-    auto number=[&](int n){raw+=to_string(n);};
-    static const int order[]={0,4,2,6,1,5,3,7};
-    for(int y=0;y<frame.h;y++){
-        // Full-width pictures stream continuously. Narrow art explicitly ends rows.
-        if(y && frame.w<80)raw+="\r\n";
-        for(int x=0;x<frame.w;x++){
-            auto [ch,f,b]=frame.cells[y*frame.w+x];
-            bool changeF=ch!=32&&fg!=f,changeB=ch!=219&&bg!=b;
-            if(changeF||changeB){
-                raw+="\033[";
-                if(changeF){
-                    if(frame.rich)raw+="38;5;",number(f);
-                    else{
-                        if(fg<0||((fg^f)&8)){
-                            if(f&8)raw+="1;";
-                            else if(fg>=8){raw+="0;";bg=0;changeB=ch!=219&&b!=0;}
-                        }
-                        number(30+order[f&7]);
-                    }
-                    fg=f;
-                }
-                if(changeB){
-                    if(changeF)raw+=';';
-                    if(frame.rich)raw+="48;5;",number(b);
-                    else number(40+order[b]);
-                    bg=b;
-                }
-                raw+='m';
-            }
-            // SyncTERM scrolls immediately when a full screen ends in the
-            // bottom right. Inhibit autowrap for that cell only.
-            bool guard=frame.w>=80 && frame.h>=25 && y==frame.h-1 && x==frame.w-1;
-            if(guard)raw+="\033[?7l";
-            raw+=char(ch);
-            if(guard)raw+="\033[?7h";
-        }
-    }
-    return raw+"\033[0m";
-}
+#include "compare.inc"
+#include "artwork.inc"
+#include "delivery.inc"
 }

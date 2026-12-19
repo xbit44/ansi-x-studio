@@ -27,8 +27,13 @@ struct Adjustment {
     static std::string format(int v){return (v>0?"+":"")+std::to_string(v);}
 };
 inline constexpr Adjustment adjustments[]={
-    {"Brightness",&Options::brightness},{"Contrast",&Options::contrast},{"Saturation",&Options::saturation}
+    {"Brightness",&Options::brightness},{"Contrast",&Options::contrast},{"Saturation",&Options::saturation},
+    {"Strength",&Options::strength,0,100,55},{"Edge guard",&Options::guard,0,100,65},
+    {"Flat guard",&Options::flatness,0,100,50},{"Detail",&Options::detail},
+    {"Gamma",&Options::gamma},{"Warmth",&Options::warmth},
+    {"Shadows",&Options::shadows},{"Highlights",&Options::highlights}
 };
+inline constexpr int sliderCount=sizeof(adjustments)/sizeof(Adjustment);
 inline const char* defaultName(bool rich,bool both){
     return rich&&!both?"ansi-x-256.ans":"ansi-x.ans";
 }

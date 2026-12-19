@@ -21,7 +21,7 @@
         .ax entry {min-height:24px;font-family:monospace;}
         .ax button:hover,.ax .icon:hover {background:#303e48;}
         .ax button:focus,.ax entry:focus {border-color:#39e3ee;}
-        .ax .selected,.ax .selected:hover,.ax .primary,.ax .primary:hover {background:#38e0ed;border-color:#38e0ed;}
+        .ax .panel button.selected,.ax .panel button.selected:hover,.ax .selected,.ax .selected:hover,.ax .primary,.ax .primary:hover {background:#38e0ed;border-color:#38e0ed;}
         .ax .selected label,.ax .primary label {color:#061217;font-weight:bold;}
         .ax .strip .selected {background:#143e48;border-color:transparent;border-left:3px solid #38e0ed;}
         .ax button:disabled {opacity:.46;}
@@ -86,28 +86,35 @@
             auto title=gtk_menu_item_new_with_mnemonic(name),list=gtk_menu_new();cls(list,"axmenu");
             gtk_menu_shell_append(GTK_MENU_SHELL(bar),title);gtk_menu_item_set_submenu(GTK_MENU_ITEM(title),list);
             for(auto [id,caption]:items){
-                W item=id==Smart?gtk_check_menu_item_new_with_label(caption):gtk_menu_item_new_with_label(caption);
+                W item=(id==BlockyView||id==SmoothView)?nullptr:id==Smart?gtk_check_menu_item_new_with_label(caption):gtk_menu_item_new_with_label(caption);
                 if(id==Smart){smartItem=item;gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item),smart);}
+                if(id==BlockyView||id==SmoothView){
+                    item=gtk_radio_menu_item_new_with_label_from_widget(
+                        id==BlockyView?nullptr:GTK_RADIO_MENU_ITEM(controls[BlockyView]),caption);
+                    controls[id]=item;
+                }
                 tag(item,id);gtk_menu_shell_append(GTK_MENU_SHELL(list),item);
                 connectSignal(item,"activate",G_CALLBACK(+[](W w,Studio* st){st->command(index(w));}),this);
             }
         };
-        menu("_File",{{Open,"Open image…      Ctrl+O"},{Paste,"Paste image        Ctrl+V"},{Export,"Export artwork…  Ctrl+E"},
+        menu("_File",{{Open,"Open image…      Ctrl+O"},{Paste,"Paste image        Ctrl+V"},{OutputMenu,"Export settings…  Ctrl+Shift+S"},{Export,"Export artwork…  Ctrl+E"},
                       {Both,"Export Both…      Ctrl+Shift+E"},{Quit,"Exit                      Ctrl+Q"}});
         menu("_Edit",{{Undo,"Undo     Ctrl+Z"},{Redo,"Redo     Ctrl+Y"},{Crop,"Crop source     C"},{Reset,"Reset adjustments"},{Smart,"Smart Preview"}});
-        menu("_View",{{Original,"Original"},{Split,"Split"},{Ansi,"ANSI"},{FitView,"Fit to window    Ctrl+0"},{Actual,"Actual size       Ctrl+1"},
-                      {Grid,"Character grid    Ctrl+G"},{Side,"Settings panel    Tab"},{Full,"Full screen    F11"}});
-        menu("_Help",{{Help,"Keyboard shortcuts    F1"},{About,"About ANSI-X Studio"}});
-        pack(header,gtk_label_new(""),true);cls(pack(header,gtk_label_new("PUBLIC PREVIEW    /    02.1")),"badge");
+        menu("_View",{{Original,"Original"},{Split,"Split"},{Ansi,"ANSI"},{PairView,"Side by side"},{ColorsView,"ANSI-16 vs ANSI-256"},{FitView,"Fit to window    Ctrl+0"},{Actual,"Actual size       Ctrl+1"},
+                      {Grid,"Character grid    Ctrl+G"},{Side,"Settings panel    Tab"},{Full,"Full screen    F11"},{BlockyView,"Blocky scaling"},{SmoothView,"Smooth scaling"}});
+        menu("_Help",{{Help,"Keyboard shortcuts    F1"},{CheckUpdates,"Check for Updates"},{About,"About ANSI-X Studio"}});
+        pack(header,gtk_label_new(""),true);cls(pack(header,gtk_label_new("PUBLIC PREVIEW    /    03.1")),"badge");
         auto bar2=pack(root,box(false,0));cls(bar2,"bar");
         button(bar2,"Open",Open);icon(bar2,Undo,"Undo (Ctrl+Z)");icon(bar2,Redo,"Redo (Ctrl+Y)");
         auto views=pack(bar2,box(false,0));margin(views,12);
         button(views,"Original",Original);button(views,"Split",Split);button(views,"ANSI",Ansi);
         icon(bar2,Minus,"Zoom out");cls(button(bar2,"Auto",Actual),"icon");icon(bar2,Plus,"Zoom in");
-        margin(button(bar2,"Fit",FitView),10);pack(bar2,gtk_label_new(""),true);
+        margin(button(bar2,"Fit",FitView),10);
+        button(bar2,"Side by side",PairView);button(bar2,"16 vs 256",ColorsView);
+        pack(bar2,gtk_label_new(""),true);
         button(bar2,"ANSI-16",Small);button(bar2,"ANSI-256",Rich);
         cropBar=pack(root,box());cls(cropBar,"bar");
-        pack(cropBar,gtk_label_new("Draw a rectangle on the original. Drag inside to move or use a corner to resize."),true);
+        pack(cropBar,gtk_label_new("Drag to crop or export the full picture. Move a selection or resize from a corner."),true);
         cls(button(cropBar,"Apply crop",Apply),"primary");button(cropBar,"Cancel",Cancel);
     }
     void tools(W area){

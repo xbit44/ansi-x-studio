@@ -1,7 +1,7 @@
-ANSI-X Studio Preview 2.1 Source
-Image to ANSI converter for BBS art.
-Export ANSI-16, ANSI-256 or both.
+ANSI-X Studio Preview 3.1 Source
+Convert images to ANSI-16 and ANSI-256.
+VGA fonts, ANSI blink and Spitfire CLR.
 C++17 for Windows, Linux and FreeBSD.
-Includes build instructions and tests.
+Crop on open. Blocky or smooth scaling.
 Released: Dec-19-2026
 https://github.com/xbit44/ansi-x-studio

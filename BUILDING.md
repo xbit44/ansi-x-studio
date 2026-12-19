@@ -1,4 +1,4 @@
-# Building ANSI-X Studio Preview 2.1
+# Building ANSI-X Studio Preview 3.1
 
 Use CMake 3.22 or later and a C++17 compiler. Run the commands from the root of a checkout or a source ZIP extracted into its own folder.
 

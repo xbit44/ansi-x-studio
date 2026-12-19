@@ -1,4 +1,5 @@
 #include "adjustments.h"
+#include "updates.h"
 #include <gtk/gtk.h>
 #include <cmath>
 #include <algorithm>
@@ -55,7 +56,7 @@ void storeFile(const fs::path& path,const string& data,bool replace){
     if(!ok||!replace)unlink(temp.c_str());
     if(!ok)throw runtime_error("Save failed. Check permissions, filename and free space.");
 }
-void savePair(fs::path path,const Image& image,Options o,bool both,bool replace=false){
+[[maybe_unused]] void savePair(fs::path path,const Image& image,Options o,bool both,bool replace=false){
     if(both)o.rich=false;
     string first=encode(convert(image,o)),second;
     if(both){o.rich=true;second=encode(convert(image,o));}
@@ -70,8 +71,8 @@ void connectSignal(W widget,const char* name,GCallback cb,void* data=nullptr){
     g_signal_connect_data(widget,name,cb,data,nullptr,GConnectFlags(0));
 }
 void cls(W w,const char* name){gtk_style_context_add_class(gtk_widget_get_style_context(w),name);}
-enum Command {Open=1,Undo,Redo,Original,Split,Ansi,Minus,Plus,FitView,Crop,Grid,Reset,Export,Both,
-    Hand,Full,Side,Actual,Small,Rich,Paste,Quit,Help,About,Apply,Cancel,Smart,Count};
+enum Command {Open=1,Undo,Redo,Original,Split,Ansi,PairView,ColorsView,Minus,Plus,FitView,Crop,Grid,Reset,Export,Both,
+    Hand,Full,Side,Actual,Small,Rich,Paste,Quit,Help,About,Apply,Cancel,Smart,Advanced,CheckUpdates,OutputMenu,BlockyView,SmoothView,Count};
 void active(W w,bool on){
     if(on)cls(w,"selected");
     else gtk_style_context_remove_class(gtk_widget_get_style_context(w),"selected");
@@ -81,7 +82,10 @@ void margin(W w,int n=14){
 }
 struct Studio {
     W win{},canvas{},status{},panel{},format{},sizeMenu{},framing{},blocks{},paper{},cw{},rh{},custom{},nav{};
-    W sliders[3]{},fields[3]{},rows[3]{};
+    W sliders[sliderCount]{},fields[sliderCount]{},rows[sliderCount]{};
+    W look{},pattern{},typeface{},family{},advancedPanel{};
+    UpdateCheck updates;
+    bool advanced=false,reveal=false;
     W controls[Count]{},sidebar{},cropBar{},details{},navTitle{},smartItem{};
     fs::path prefs;
     bool full=false,space=false,smart=true,resize=false;
@@ -91,12 +95,15 @@ struct Studio {
     Image src;
     Frame frame;
     Options opt;
+    Delivery output;
     vector<Options> past,future;
     fs::path file;
+    guint blinkTimer=0;
+    bool explicitCrop=false,blinkOff=false,smoothView=false;
     bool syncing=false,grid=false,dragging=false,cropping=false,moving=false;
     int mode=Ansi,grab=-1;
     double zoom=0,panx=0,pany=0,left=0,top=0,scale=1,split=.5,sx=0,sy=0;
-    double wheels[3]{};
+    double wheels[sliderCount]{};
     Box crop{};
     guint pending=0;
     int& value(int i){return opt.*adjustments[i].member;}
@@ -105,19 +112,21 @@ struct Studio {
     void remember(){if(past.size()>=60)past.erase(past.begin());past.push_back(opt);future.clear();}
     Options selection() const {
         auto o=opt;
+        o.ice=output.format==IceANSI||output.format==RawBIN;
+        if(o.ice)o.rich=false;
         if(cropping&&crop.w&&crop.h){o.fit=Manual;o.crop=crop;}
         return o;
     }
     void state(){
-        for(int c=Original;c<=Ansi;++c)active(controls[c],mode==c&&!cropping);
+        for(int c=Original;c<=ColorsView;++c)active(controls[c],mode==c&&!cropping);
         active(controls[Small],!opt.rich);active(controls[Rich],opt.rich);
         active(controls[Grid],grid);active(controls[Full],full);
         active(controls[Crop],cropping);active(controls[Hand],!cropping);
         active(controls[FitView],!zoom);
         gtk_widget_set_visible(cropBar,cropping);
         gtk_label_set_text(GTK_LABEL(navTitle),cropping?"Live crop preview":"Navigator");
-        gtk_button_set_label(GTK_BUTTON(controls[Export]),opt.rich?"Export ANSI-256":"Export ANSI-16");
-        for(int c:{Export,Both})gtk_widget_set_sensitive(controls[c],frame.w&&!cropping&&!pending);
+        gtk_button_set_label(GTK_BUTTON(controls[Export]),output.format==CurrentANSI?(opt.rich?"Export ANSI-256":"Export ANSI-16"):exportLabels[output.format]);
+        for(int c:{Export,Both})gtk_widget_set_sensitive(controls[c],frame.w&&(!cropping||!crop.w)&&!pending);
         gtk_widget_set_sensitive(controls[Undo],cropping||!past.empty());
         gtk_widget_set_sensitive(controls[Redo],!future.empty());
     }
@@ -126,12 +135,23 @@ struct Studio {
         if(!src.w){state();return;}
         try{
             frame=convert(src,selection(),nullptr,0,nullptr,draft);
+            if(!cropping&&(mode==PairView||mode==ColorsView))
+                comparison(frame,src,opt,mode==ColorsView,draft);
             auto info="Source "+to_string(src.w)+" × "+to_string(src.h)+"     |     "+
                 to_string(frame.w)+" × "+to_string(frame.h)+" cells     |     "+
-                (opt.rich?"ANSI-256":"ANSI-16")+"     |     "+(draft?"Draft":to_string(encode(frame).size())+" B");
+                (opt.rich?"ANSI-256":"ANSI-16")+"     |     "+(draft?"Draft":output.format==CurrentANSI&&output.profile==0?to_string(encode(frame).size())+" B":string(profileTitles[output.profile]));
             gtk_label_set_text(GTK_LABEL(details),info.c_str());
             message(cropping?"Drag to select, move inside or resize a corner. Enter applies. Esc cancels.":draft?"Preview":"Ready");
         }catch(exception& e){frame={};gtk_label_set_text(GTK_LABEL(details),"");message(e.what());}
+        if(blinkTimer){g_source_remove(blinkTimer);blinkTimer=0;}
+        blinkOff=false;
+        if(frame.hidden.w)blinkTimer=g_timeout_add(blinkPhaseMs,[](gpointer data)->gboolean{
+            auto& app=*static_cast<Studio*>(data);
+            if(!app.cropping&&app.mode!=Original){
+                app.blinkOff=!app.blinkOff;gtk_widget_queue_draw(app.canvas);
+            }
+            return G_SOURCE_CONTINUE;
+        },this);
         state();repaint();
     }
     void refresh(){
@@ -156,7 +176,7 @@ struct Studio {
         syncSlider(i);
     }
     void sync(){
-        for(int i=0;i<3;i++)syncSlider(i);
+        for(int i=0;i<sliderCount;i++)syncSlider(i);
         syncing=true;
         int idx=7;
         for(int i=0;i<7;i++)if(widths[i]==opt.columns&&heights[i]==opt.rows)idx=i;
@@ -165,78 +185,78 @@ struct Studio {
         gtk_spin_button_set_value(GTK_SPIN_BUTTON(rh),opt.rows);
         gtk_widget_set_visible(custom,idx==7);
         gtk_combo_box_set_active(GTK_COMBO_BOX(format),opt.rich);
-        gtk_combo_box_set_active(GTK_COMBO_BOX(framing),cropping?Manual:opt.fit);
-        gtk_combo_box_set_active(GTK_COMBO_BOX(blocks),opt.solid);
+        gtk_combo_box_set_active(GTK_COMBO_BOX(framing),cropping&&(crop.w||src.original||explicitCrop)?Manual:opt.fit);
+        gtk_combo_box_set_active(GTK_COMBO_BOX(blocks),opt.style);
+        gtk_combo_box_set_active(GTK_COMBO_BOX(look),opt.preset);
+        gtk_combo_box_set_active(GTK_COMBO_BOX(typeface),opt.font);
+        gtk_combo_box_set_active(GTK_COMBO_BOX(pattern),opt.pattern);
+        gtk_combo_box_set_active(GTK_COMBO_BOX(family),opt.custom);
+        gtk_widget_set_visible(gtk_widget_get_parent(family),opt.style==CustomBlock);
+        gtk_widget_set_visible(advancedPanel,advanced);
         gtk_combo_box_set_active(GTK_COMBO_BOX(paper),opt.paper==0?0:opt.paper==0xffffff?2:1);
         syncing=false;
     }
     void load(Image image,const fs::path& path){
+        if(!image.original){
+            output.title.clear();output.author.clear();output.group.clear();
+            opt.ice=output.format==IceANSI||output.format==RawBIN;
+        }
         file=path;src=std::move(image);flatten();
         past.clear();future.clear();opt.crop={};opt.fit=Contain;
-        mode=Ansi;zoom=panx=pany=0;cropping=dragging=space=false;split=.5;
-        gtk_window_set_title(GTK_WINDOW(win),("ANSI-X Studio   —   "+(file.empty()?"Clipboard":file.filename().string())+"     /     Preview 2.1").c_str());
+        mode=Ansi;zoom=panx=pany=0;crop={};explicitCrop=false;cropping=!src.original;dragging=space=false;split=.5;
+        gtk_window_set_title(GTK_WINDOW(win),("ANSI-X Studio   —   "+(file.empty()?"Clipboard":file.filename().string())+"     /     Preview 3.1").c_str());
         sync();render();
     }
-    void openFile(const fs::path& path){
-        try{load(readPicture(path.string()),path);}catch(exception& e){message(e.what());}
-    }
-    void choose(bool save,bool both=false){
-        if(save&&(!src.w||cropping||!frame.w)){message("Open a picture and finish the crop before exporting.");return;}
-        auto action=save?GTK_FILE_CHOOSER_ACTION_SAVE:GTK_FILE_CHOOSER_ACTION_OPEN;
-        W dialog=gtk_file_chooser_dialog_new(save?"Export artwork":"Open image",GTK_WINDOW(win),action,
-            "Cancel",GTK_RESPONSE_CANCEL,save?"Save":"Open",GTK_RESPONSE_ACCEPT,nullptr);
-        auto chooser=GTK_FILE_CHOOSER(dialog);
-        gtk_window_set_modal(GTK_WINDOW(dialog),TRUE);
-        gtk_dialog_set_default_response(GTK_DIALOG(dialog),GTK_RESPONSE_ACCEPT);
-        if(!save){
-            auto images=gtk_file_filter_new();gtk_file_filter_set_name(images,"Images");
-            gtk_file_filter_add_pixbuf_formats(images);gtk_file_chooser_add_filter(chooser,images);
-            auto all=gtk_file_filter_new();gtk_file_filter_set_name(all,"All files");
-            gtk_file_filter_add_pattern(all,"*");gtk_file_chooser_add_filter(chooser,all);
-        }
-        if(!file.empty())gtk_file_chooser_set_current_folder(chooser,file.parent_path().c_str());
-        if(save)gtk_file_chooser_set_current_name(chooser,defaultName(opt.rich,both));
-        char* name=gtk_dialog_run(GTK_DIALOG(dialog))==GTK_RESPONSE_ACCEPT?gtk_file_chooser_get_filename(chooser):nullptr;
-        gtk_widget_destroy(dialog);
-        if(!name)return;
-        fs::path path(name);g_free(name);
-        if(!save){openFile(path);return;}
-        try{
-            if(!path.has_extension())path+=".ans";
-            if(g_ascii_strcasecmp(path.extension().c_str(),".ans"))throw runtime_error("Use an .ans filename.");
-            auto second=path.parent_path()/(path.stem().string()+"-256.ans");
-            bool replace=false;
-            for(auto& p:{path,second}){
-                if((p==path||both)&&fs::exists(p)){
-                    if((!file.empty()&&fs::equivalent(p,file))||!fs::is_regular_file(p))throw runtime_error("Choose another filename.");
-                    replace=true;
-                }
-            }
-            if(replace){
-                auto msg=gtk_message_dialog_new(GTK_WINDOW(win),GTK_DIALOG_MODAL,GTK_MESSAGE_QUESTION,GTK_BUTTONS_YES_NO,
-                    "Replace existing output?\n%s", (path.string()+(both?"\n"+second.string():"")).c_str());
-                auto answer=gtk_dialog_run(GTK_DIALOG(msg));gtk_widget_destroy(msg);
-                if(answer!=GTK_RESPONSE_YES)return;
-            }
-            savePair(path,src,opt,both,replace);message("Saved "+path.string()+(both?" and "+second.filename().string():""));
-        }catch(exception& e){message(e.what());}
-    }
+    #include "gtkdelivery.inc"
     static constexpr int widths[]={80,79,80,80,80,132,160}, heights[]={0,0,24,25,50,0,0};
     static int index(W w){return GPOINTER_TO_INT(g_object_get_data(G_OBJECT(w),"index"));}
     static void tag(W w,int n){g_object_set_data(G_OBJECT(w),"index",GINT_TO_POINTER(n));}
     void command(int c){
+        if(c==BlockyView||c==SmoothView){
+            if(gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(controls[c]))){
+                smoothView=c==SmoothView;repaint();
+            }
+            return;
+        }
+        if(c==OutputMenu){configure();return;}
         if(c==Quit){gtk_window_close(GTK_WINDOW(win));return;}
+        if(c==Advanced){
+            advanced=!advanced;reveal=advanced;
+            gtk_widget_set_visible(advancedPanel,advanced);
+            gtk_button_set_label(GTK_BUTTON(controls[Advanced]),advanced?"−   Advanced":"+   Advanced");
+            active(controls[Advanced],advanced);
+            gtk_widget_grab_focus(canvas);
+            return;
+        }
+        if(c==CheckUpdates){
+            if(!updates.start())return;
+            message("Checking GitHub for updates...");
+            g_timeout_add(150,[](gpointer data)->gboolean{
+                auto& st=*static_cast<Studio*>(data);
+                if(!st.updates.ready())return G_SOURCE_CONTINUE;
+                st.message("");
+                auto dlg=gtk_message_dialog_new(GTK_WINDOW(st.win),GTK_DIALOG_MODAL,GTK_MESSAGE_INFO,GTK_BUTTONS_NONE,
+                                                "%s","Check for Updates");
+                gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(dlg),"%s",st.updates.result().c_str());
+                gtk_dialog_add_buttons(GTK_DIALOG(dlg),"Close",GTK_RESPONSE_CLOSE,"Open releases",GTK_RESPONSE_ACCEPT,nullptr);
+                if(gtk_dialog_run(GTK_DIALOG(dlg))==GTK_RESPONSE_ACCEPT)
+                    gtk_show_uri_on_window(GTK_WINDOW(st.win),releasesPage,GDK_CURRENT_TIME,nullptr);
+                gtk_widget_destroy(dlg);
+                return G_SOURCE_REMOVE;
+            },this);
+            return;
+        }
         if(c==Help||c==About){
             auto dlg=gtk_message_dialog_new(GTK_WINDOW(win),GTK_DIALOG_MODAL,GTK_MESSAGE_INFO,GTK_BUTTONS_CLOSE,
-                "%s",c==Help?"Keyboard shortcuts":"ANSI-X Studio   /   Preview 2.1");
+                "%s",c==Help?"Keyboard shortcuts":"ANSI-X Studio   /   Preview 3.1");
             gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(dlg),"%s",c==Help?
-                "Ctrl+O   Open     Ctrl+V   Paste     Ctrl+Q   Exit\n"
+                "Choose a preset, then fine-tune it under Advanced.\nView compares the source or color modes.\nCtrl+O   Open     Ctrl+V   Paste     Ctrl+Q   Exit\n"
                 "C   Crop     Enter   Apply     Esc   Cancel     H   Hand\n"
                 "Space   Hold for original     Ctrl+G   Grid\n"
                 "Ctrl+0   Fit     Ctrl+1   Actual size     + / −   Zoom\n"
                 "Tab   Settings panel     F11   Full screen\n"
                 "Arrow keys   Adjust     Shift + arrow   Adjust by 10\n"
-                "Ctrl+Z / Y   Undo / Redo     Ctrl+E   Export\nCtrl+Shift+E   Export Both":
+                "Ctrl+Z / Y   Undo / Redo     Ctrl+E   Export\nCtrl+Shift+E   Export Both\nCtrl+Shift+S   Export settings":
                 "Public desktop preview\nDeveloped by xbit with assistance from OpenAI Codex.\nMIT license   •   See LICENSE.txt for credits.");
             gtk_dialog_run(GTK_DIALOG(dlg));gtk_widget_destroy(dlg);return;
         }
@@ -250,11 +270,12 @@ struct Studio {
         if(c==Apply||c==Cancel){applyCrop(c==Apply);return;}
         if(c==Crop){
             if(!src.w){message("Open a picture before cropping.");sync();return;}
+            explicitCrop=true;
             if(!cropping){
                 crop=opt.fit==Manual?opt.crop:Box{};
                 cropping=true;zoom=panx=pany=0;sync();
             }
-            gtk_widget_grab_focus(canvas);render();return;
+            sync();gtk_widget_grab_focus(canvas);render();return;
         }
         if(c==Hand)gtk_widget_grab_focus(canvas);
         if(c==Hand&&cropping){applyCrop(false);return;}
@@ -270,14 +291,15 @@ struct Studio {
             if(!from.empty()){to.push_back(opt);opt=from.back();flatten();from.pop_back();sync();refresh();}
         }
         if(c==Small||c==Rich)gtk_combo_box_set_active(GTK_COMBO_BOX(format),c==Rich);
-        if(c>=Original&&c<=Ansi){
+        if(c>=Original&&c<=ColorsView){
             if(cropping)applyCrop(c!=Original&&crop.w>0&&crop.h>0);
-            mode=c;zoom=panx=pany=0;
+            int prior=mode;mode=c;zoom=panx=pany=0;
+            if(prior!=mode&&(prior>=PairView||mode>=PairView))render();
         }
         if(c==FitView||c==Actual){zoom=c==Actual?1:0;panx=pany=0;}
         if(c==Minus||c==Plus)zoom=clamp(scale*(c==Minus?.8:1.25),.025,20.);
         if(c==Grid)grid=!grid;
-        if(c==Reset){remember();for(int i=0;i<3;i++){value(i)=adjustments[i].initial;syncSlider(i);}refresh();}
+        if(c==Reset){remember();for(int i=0;i<sliderCount;i++){value(i)=adjustments[i].initial;syncSlider(i);}refresh();}
         state();repaint();
     }
     W button(W parent,const char* title,int id){
@@ -315,7 +337,7 @@ struct Studio {
     bool commit(int i,bool strict){
         int n;
         if(!adjustments[i].parse(string_view(gtk_entry_get_text(GTK_ENTRY(fields[i]))),n)){
-            if(strict){message("Enter a whole number from -100 to +100, or press Esc.");return false;}
+            if(strict){message(adjustments[i].low?"Enter -100 to +100 or press Esc.":"Enter 0 to 100 or press Esc.");return false;}
             syncSlider(i);
         }else setValue(i,n);
         return true;
@@ -334,7 +356,7 @@ struct Studio {
         W label=gtk_label_new(adjustments[i].name);
         gtk_label_set_xalign(GTK_LABEL(label),0);
         gtk_container_add(GTK_CONTAINER(name),label);gtk_widget_set_size_request(name,77,-1);
-        W slider=sliders[i]=pack(row,gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL,-100,100,1),true);
+        W slider=sliders[i]=pack(row,gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL,adjustments[i].low,adjustments[i].high,1),true);
         gtk_scale_set_draw_value(GTK_SCALE(slider),FALSE);gtk_widget_set_size_request(slider,88,-1);
         W number=fields[i]=pack(row,gtk_entry_new());
         gtk_entry_set_width_chars(GTK_ENTRY(number),5);gtk_entry_set_max_width_chars(GTK_ENTRY(number),5);gtk_entry_set_max_length(GTK_ENTRY(number),9);
@@ -372,9 +394,16 @@ struct Studio {
             if(sel==7)return;
         }
         st->remember();auto& o=st->opt;
-        if(w==st->format)o.rich=sel;
+        if(w==st->format){
+            if(st->output.format==IceANSI||st->output.format==RawBIN)st->output.format=CurrentANSI;
+            o.rich=sel;o.ice=false;
+        }
         if(w==st->framing){o.fit=Fit(sel);o.crop={};st->cropping=false;}
-        if(w==st->blocks)o.solid=sel;
+        if(w==st->blocks){o.style=sel;gtk_widget_set_visible(gtk_widget_get_parent(st->family),sel==CustomBlock);}
+        if(w==st->family)o.custom=sel;
+        if(w==st->look){applyPreset(o,sel);st->sync();}
+        if(w==st->pattern)o.pattern=sel;
+        if(w==st->typeface){o.font=sel;st->zoom=st->panx=st->pany=0;}
         if(w==st->paper){o.paper=sel==0?0:sel==1?0x808080:0xffffff;st->flatten();}
         if(w==st->sizeMenu||w==st->framing)st->zoom=st->panx=st->pany=0;
         if(w==st->sizeMenu){
@@ -384,22 +413,34 @@ struct Studio {
         if(w==st->rh)o.rows=gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(w));
         st->refresh();st->repaint();
     }
+    template<size_t N> W choices(W parent,const char* title,const char* const (&labels)[N]){
+        auto cb=combo(parent,title,{});
+        for(auto name:labels)gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(cb),name);
+        return cb;
+    }
     W combo(W parent,const char* title,initializer_list<const char*> labels){
         auto row=pack(parent,box());margin(row);
         auto label=pack(row,gtk_label_new(title));gtk_widget_set_size_request(label,77,-1);
         gtk_label_set_xalign(GTK_LABEL(label),0);
         auto cb=pack(row,gtk_combo_box_text_new(),true);
         for(auto name:labels)gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(cb),name);
+        // Wheel travel in the inspector belongs to the panel unless a
+        // precision slider is under the pointer. Never cycle a closed list.
+        connectSignal(cb,"scroll-event",G_CALLBACK(+[](W w,GdkEventScroll* e,Studio*)->gboolean{
+            auto panel=gtk_widget_get_ancestor(w,GTK_TYPE_SCROLLED_WINDOW);
+            if(panel)gtk_widget_event(panel,reinterpret_cast<GdkEvent*>(e));
+            return TRUE;
+        }),this);
         connectSignal(cb,"changed",G_CALLBACK(change),this);return cb;
     }
-    static void picture(cairo_t* cr,Image& m,double x,double y,double width,double height,bool source){
+    void picture(cairo_t* cr,Image& m,double x,double y,double width,double height,bool source){
         if(!m.w)return;
         cairo_save(cr);
         cairo_translate(cr,x,y);cairo_scale(cr,width/m.w,height/m.h);
         auto surf=cairo_image_surface_create_for_data(reinterpret_cast<unsigned char*>(m.pixels.data()),
             source?CAIRO_FORMAT_ARGB32:CAIRO_FORMAT_RGB24,m.w,m.h,4*m.w);
         cairo_set_source_surface(cr,surf,0,0);
-        cairo_pattern_set_filter(cairo_get_source(cr),source?CAIRO_FILTER_GOOD:CAIRO_FILTER_NEAREST);
+        cairo_pattern_set_filter(cairo_get_source(cr),(source||smoothView)?CAIRO_FILTER_GOOD:CAIRO_FILTER_NEAREST);
         cairo_rectangle(cr,0,0,m.w,m.h);cairo_fill(cr);cairo_restore(cr);cairo_surface_destroy(surf);
     }
     Image flat;
@@ -426,6 +467,13 @@ struct Studio {
         rect(cr,0,0,width,ruler);rect(cr,0,0,gutter,height);
         if(!frame.w||!frame.h)return;
         cairo_select_font_face(cr,"monospace",CAIRO_FONT_SLANT_NORMAL,CAIRO_FONT_WEIGHT_NORMAL);
+        if(!cropping&&(mode==PairView||mode==ColorsView)){
+            cyan(cr);cairo_set_font_size(cr,13);
+            double part=(width-gutter)*.25;
+            text(cr,gutter+part,16,mode==PairView?"Original":"ANSI-16");
+            text(cr,gutter+3*part,16,mode==ColorsView||opt.rich?"ANSI-256":"ANSI-16");
+            return;
+        }
         cairo_set_font_size(cr,10);
         for(int axis:{0,1}){
             int n=axis?frame.h:frame.w;
@@ -452,7 +500,7 @@ struct Studio {
             return;
         }
         bool orig=small?(!cropping||!frame.w):(cropping||mode==Original||!frame.w);
-        Image& target=orig?flat:frame.bitmap;
+        Image& target=orig?flat:blinkOff&&frame.hidden.w?frame.hidden:frame.bitmap;
         int gx=small?0:gutter,gy=small?0:ruler,pad=small?0:16;
         double fit=min((width-gx-2.*pad)/target.w,(height-gy-2.*pad)/target.h);
         double ratio=small||!zoom?fit:zoom;
@@ -466,6 +514,7 @@ struct Studio {
         picture(cr,target,x,y,dx,dy,orig);
         if(orig&&(cropping||opt.fit==Manual)){
             auto b=cropping?crop:opt.crop;
+            if(cropping&&!b.w)b={0,0,src.w,src.h};
             if(b.w&&b.h){
                 double l=x+b.x*ratio,t=y+b.y*ratio,r=l+b.w*ratio,bottom=t+b.h*ratio;
                 cairo_set_source_rgba(cr,0,0,0,.58);
@@ -497,10 +546,10 @@ struct Studio {
                 cairo_stroke(cr);
             }
         }
-        if(!small&&!orig&&grid&&scale>.45){
+        if(!small&&!orig&&mode<PairView&&grid&&scale>.45){
             cairo_set_source_rgba(cr,1,1,1,.18);cairo_set_line_width(cr,1);
-            for(int i=0;i<=frame.w;i++){cairo_move_to(cr,x+8*ratio*i,y);cairo_line_to(cr,x+8*ratio*i,y+dy);}
-            for(int i=0;i<=frame.h;i++){cairo_move_to(cr,x,y+16*ratio*i);cairo_line_to(cr,x+dx,y+16*ratio*i);}
+            for(int i=0;i<=frame.w;i++){cairo_move_to(cr,x+dx*i/frame.w,y);cairo_line_to(cr,x+dx*i/frame.w,y+dy);}
+            for(int i=0;i<=frame.h;i++){cairo_move_to(cr,x,y+dy*i/frame.h);cairo_line_to(cr,x+dx,y+dy*i/frame.h);}
             cairo_stroke(cr);
         }
         cairo_restore(cr);
@@ -509,7 +558,7 @@ struct Studio {
     void applyCrop(bool yes){
         if(!cropping)return;
         if(yes){
-            if(!crop.w||!crop.h){message("Drag a rectangle first, or press Esc to cancel.");return;}
+            if(!crop.w||!crop.h){applyCrop(false);return;}
             remember();opt.crop=crop;opt.fit=Manual;mode=Ansi;
         }
         cropping=dragging=false;zoom=panx=pany=0;sync();render();gtk_widget_grab_focus(canvas);
@@ -522,6 +571,7 @@ struct Studio {
         if(focus&&GTK_IS_ENTRY(focus))return FALSE;
         if(ctrl){
             switch(k){
+                case GDK_KEY_s:if(e->state&GDK_SHIFT_MASK){st->command(OutputMenu);return TRUE;}break;
                 case GDK_KEY_e:st->command(e->state&GDK_SHIFT_MASK?Both:Export);return TRUE;
                 case GDK_KEY_z:st->command(Undo);return TRUE;
                 case GDK_KEY_y:st->command(Redo);return TRUE;
@@ -549,7 +599,7 @@ struct Studio {
     #include "workspace.inc"
     void setup(){
         win=gtk_window_new(GTK_WINDOW_TOPLEVEL);
-        gtk_window_set_title(GTK_WINDOW(win),"ANSI-X Studio    /    Public Preview 2.1");
+        gtk_window_set_title(GTK_WINDOW(win),"ANSI-X Studio    /    Public Preview 3.1");
         gtk_window_set_default_size(GTK_WINDOW(win),1240,810);gtk_window_set_decorated(GTK_WINDOW(win),TRUE);
         theme();
         auto root=box(true,0);gtk_container_add(GTK_CONTAINER(win),root);
@@ -565,7 +615,7 @@ struct Studio {
         panel=box(true,6);cls(panel,"panel");gtk_container_add(GTK_CONTAINER(scroll),panel);
         auto heading=[&](const char* t){auto v=pack(panel,gtk_label_new(t));cls(v,"heading");gtk_label_set_xalign(GTK_LABEL(v),0);return v;};
         navTitle=heading("Navigator");
-        nav=pack(panel,gtk_drawing_area_new());margin(nav);gtk_widget_set_size_request(nav,-1,150);
+        nav=pack(panel,gtk_drawing_area_new());margin(nav);gtk_widget_set_size_request(nav,-1,112);
         heading("Conversion");
         format=combo(panel,"Format",{"ANSI-16","ANSI-256"});
         sizeMenu=combo(panel,"Size",{"80 × Auto","79 × Auto","80 × 24","80 × 25","80 × 50","132 × Auto","160 × Auto","Custom"});
@@ -574,14 +624,34 @@ struct Studio {
         gtk_widget_set_tooltip_text(rh,"Rows (0 for Auto)");
         for(auto w:{cw,rh})connectSignal(w,"value-changed",G_CALLBACK(change),this);
         framing=combo(panel,"Framing",{"Fit","Fill","Stretch","Manual crop"});
-        blocks=combo(panel,"Blocks",{"Adaptive","Solid Edge"});
+        look=choices(panel,"Preset",presetNames);
+        blocks=choices(panel,"Blocks",styleNames);
+        family=choices(panel,"Use",customNames);
         heading("Adjustments");
         for(int i=0;i<3;i++)addSlider(panel,i);
         margin(button(panel,"Reset adjustments",Reset));
         paper=combo(panel,"Backdrop",{"Black","Gray","White"});
+        margin(button(panel,"+   Advanced",Advanced));
+        advancedPanel=pack(panel,box(true,6));
+        connectSignal(advancedPanel,"size-allocate",G_CALLBACK(+[](W widget,GtkAllocation*,Studio* st){
+            if(!st->reveal)return;
+            st->reveal=false;
+            auto parent=gtk_widget_get_ancestor(widget,GTK_TYPE_SCROLLED_WINDOW);
+            auto scroll=gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(parent));
+            gtk_adjustment_set_value(scroll,gtk_adjustment_get_upper(scroll));
+        }),this);
+        typeface=choices(advancedPanel,"Font",fontNames);
+        pattern=choices(advancedPanel,"Dithering",patternNames);
+        for(int i=3;i<sliderCount;i++){
+            if(i==6)cls(pack(advancedPanel,gtk_label_new("Tone and detail")),"heading");
+            addSlider(advancedPanel,i);
+        }
         pack(panel,gtk_label_new(""),true);
         auto actions=pack(right,box(true,8));cls(actions,"actions");
-        cls(button(actions,"Export ANSI-16",Export),"primary");button(actions,"Export Both",Both);
+        cls(button(actions,"Export ANSI-16",Export),"primary");auto lower=pack(actions,box(false,6));
+        auto bothBtn=button(lower,"Export Both",Both);
+        gtk_box_set_child_packing(GTK_BOX(lower),bothBtn,TRUE,TRUE,0,GTK_PACK_START);
+        button(lower,"Settings",OutputMenu);
         auto footer=pack(root,box(false,0));
         cls(pack(footer,gtk_label_new("■")),"indicator");
         status=pack(footer,gtk_label_new("Open a picture to start."),true);cls(status,"status");
@@ -596,11 +666,12 @@ struct Studio {
                 try{storeFile(st->prefs,to_string(st->panelWidth)+" "+to_string(st->opt.rich)+" "+to_string(st->smart)+"\n",true);}
                 catch(exception&){cerr<<"Could not save studio preferences.\n";}
             }
+            if(st->blinkTimer)g_source_remove(st->blinkTimer);
             if(st->pending)g_source_remove(st->pending);
             st->pending=0;if(gtk_main_level())gtk_main_quit();
         }),this);
         connectSignal(win,"set-focus",G_CALLBACK(+[](GtkWindow*,W focus,Studio* st){
-            for(int i=0;i<3;i++){
+            for(int i=0;i<sliderCount;i++){
                 auto context=gtk_widget_get_style_context(st->rows[i]);
                 if(focus==st->sliders[i]||focus==st->fields[i])gtk_style_context_add_class(context,"adjusting");
                 else gtk_style_context_remove_class(context,"adjusting");
@@ -686,6 +757,7 @@ struct Studio {
                 int b=handle?prior.y+((handle&4)?prior.h:0):ty(sy);
                 if(a!=tx(x)&&b!=ty(y))crop={min(a,tx(x)),min(b,ty(y)),abs(tx(x)-a),abs(ty(y)-b)};
             }
+            if(crop.w&&!explicitCrop){explicitCrop=true;sync();}
             refresh();
         }else if(!moving&&frame.w)split=clamp((x-left)/(scale*frame.bitmap.w),.01,.99);
         else{panx+=x-sx;pany+=y-sy;sx=x;sy=y;}
@@ -694,6 +766,7 @@ struct Studio {
 };
 }
 #ifdef AX_GUI_TEST
+#include "../tests/quality.h"
 #include "gui_test.inc"
 #endif
 int main(int argc,char** argv){
