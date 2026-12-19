@@ -4,9 +4,9 @@ Turn a picture into a BBS welcome screen, bulletin or menu background. Crop the 
 
 **[Download Public Preview 2.1](https://github.com/xbit44/ansi-x-studio/releases/tag/v0.1-preview.2.1)** · [Build from source](BUILDING.md) · [Report a problem](https://github.com/xbit44/ansi-x-studio/issues)
 
-![ANSI-X Studio showing the original Nightwave sunset and its 80-column ANSI-256 conversion side by side](docs/workspace.png)
+![ANSI-X Studio in Split view showing a castle and knight converted to 80 × 49 ANSI-256 artwork](docs/workspace.png)
 
-**Try the artwork in your terminal.** Download [Nightwave in ANSI-16](https://raw.githubusercontent.com/xbit44/ansi-x-studio/v0.1-preview.2.1/docs/nightwave.ans) or [Nightwave in ANSI-256](https://raw.githubusercontent.com/xbit44/ansi-x-studio/v0.1-preview.2.1/docs/nightwave-256.ans). Both are 80 × 25. Use an ANSI viewer with CP437 and an 80-column display. To recreate the screenshot, open the [original PNG](docs/nightwave.png), select **ANSI-256**, keep **80 × Auto** and **Adaptive**, then click **Split**.
+**Try the Nightwave sample in your terminal.** Download [Nightwave in ANSI-16](https://raw.githubusercontent.com/xbit44/ansi-x-studio/v0.1-preview.2.1/docs/nightwave.ans) or [Nightwave in ANSI-256](https://raw.githubusercontent.com/xbit44/ansi-x-studio/v0.1-preview.2.1/docs/nightwave-256.ans). Both are 80 × 25. Use an ANSI viewer with CP437 and an 80-column display. To try Split view yourself, open the [Nightwave PNG](docs/nightwave.png), select **ANSI-256**, keep **80 × Auto** and **Adaptive**, then click **Split**.
 
 ## Get started
 
