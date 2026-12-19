@@ -1,0 +1,9 @@
+/build/
+/build-*/
+/check-output/
+/input-pictures/
+*.ini
+*.user
+.vs/
+.DS_Store
+__pycache__/

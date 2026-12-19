@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.ans -text -diff
+*.ico binary
+*.png binary

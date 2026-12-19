@@ -1,0 +1,45 @@
+# Building ANSI-X Studio Preview 2.1
+
+Use CMake 3.22 or later and a C++17 compiler. Run the commands from the root of a checkout or a source ZIP extracted into its own folder.
+
+## Windows
+
+Use a Visual Studio developer PowerShell with the Desktop development with C++ tools, a Windows SDK and CMake. Download and extract the [libwebp 1.6.0 source archive](https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0.tar.gz) beside the checkout. Set `WEBP_SRC` to the extracted folder containing its CMakeLists.txt.
+
+```powershell
+$webp = (Resolve-Path ..\libwebp-1.6.0).Path
+cmake -S . -B build-x64 -A x64 "-DWEBP_SRC:PATH=$webp"
+cmake --build build-x64 --config Release
+.\build-x64\Release\ANSI-X.exe
+```
+
+For 32-bit Windows, use `-A Win32` and a separate `build-x86` folder. If you distribute the executable, include the MIT license and the [libwebp notices](docs/libwebp.txt).
+
+To run the conversion checks, put one or more supported pictures in a dedicated input folder. Use a new output folder. The test writes ANSI files and matching cell grids for each image.
+
+```powershell
+.\build-x64\Release\checks.exe input-pictures check-output
+```
+
+## Linux and FreeBSD
+
+Install a C++17 toolchain, CMake, Ninja, pkg-config or pkgconf, and the development files for GTK 3. Use a graphical session to run Studio. The desktop supplies the image loaders.
+
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+./build/ansi-x docs/nightwave.png
+```
+
+For the optional GTK checks, compile a separate test executable. Run it from an empty scratch directory because it writes test exports and a PNG there.
+
+```sh
+c++ -std=c++17 -O2 -ffp-contract=off -pthread -Itests -DAX_GUI_TEST \
+  src/unix.cpp src/engine.cpp $(pkg-config --cflags --libs gtk+-3.0) -o build/check
+mkdir build/test-output
+(cd build/test-output && ../check --test ../../docs/nightwave.png)
+```
+
+## Manual check
+
+Choose **Split** and drag the divider. Crop a region, apply it, undo it and check the preview. Use **Export Both**, then display the two files in a CP437 ANSI viewer with the same number of columns as the artwork.

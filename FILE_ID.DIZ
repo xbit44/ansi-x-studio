@@ -1,0 +1,7 @@
+ANSI-X Studio Preview 2.1 Source
+Image to ANSI converter for BBS art.
+Export ANSI-16, ANSI-256 or both.
+C++17 for Windows, Linux and FreeBSD.
+Includes build instructions and tests.
+Released: Dec-19-2026
+https://github.com/xbit44/ansi-x-studio
