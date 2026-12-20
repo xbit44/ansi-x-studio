@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Draw a screen and manage layers · ANSI-X Studio</title>
+<link rel="stylesheet" href="studio.css">
+<script defer src="topics.js"></script>
+<script defer src="search.js"></script>
+</head>
+<body>
+<a class="skip" href="#guide">Skip to article</a>
+<header><a href="index.html">ANSI-X Studio</a><span>Offline Wiki</span><small>Preview 5.2</small></header>
+<main>
+<nav aria-label="Wiki chapters">
+<input type="search" aria-label="Search Wiki" placeholder="Search the Wiki    /" autocomplete="off">
+<output aria-live="polite"></output>
+<details open><summary>Browse chapters</summary>
+<section><h2>First steps</h2>
+<a href="index.html" data-page="index">Start here</a>
+<a href="install.html" data-page="install">Install or upgrade</a>
+<a href="tutorials.html" data-page="tutorials">Four walkthroughs</a>
+<a href="examples.html" data-page="examples">Practice files</a>
+</section>
+<section><h2>Make a screen</h2>
+<a href="convert.html" data-page="convert">Convert a picture</a>
+<a href="controls.html" data-page="controls">Control guide</a>
+<a href="enhance.html" data-page="enhance">Enhance colors</a>
+<a href="workbench.html" data-page="workbench" aria-current="page">Draw and use layers</a>
+<a href="edit.html" data-page="edit">Edit cells and colors</a>
+<a href="projects.html" data-page="projects">Projects and recovery</a>
+</section>
+<section><h2>Put it on your BBS</h2>
+<a href="terminal.html" data-page="terminal">Terminal Preview</a>
+<a href="output.html" data-page="output">Export settings</a>
+<a href="batch.html" data-page="batch">Batch jobs</a>
+<a href="bbs.html" data-page="bbs">Legacy artwork</a>
+<a href="boards.html" data-page="boards">Board setup tips</a>
+</section>
+<section><h2>Reference</h2>
+<a href="keys.html" data-page="keys">Keyboard shortcuts</a>
+<a href="faq.html" data-page="faq">Troubleshooting</a>
+<a href="glossary.html" data-page="glossary">Glossary</a>
+<a href="changes.html" data-page="changes">What’s new</a>
+</section>
+</details>
+</nav>
+<article id="guide">
+<h1>Draw a screen and manage layers</h1>
+<p>Choose File &gt; New ANSI Artwork (Ctrl+N). Try the default 80 × 25 screen with IBM VGA 8×16, or select Custom and enter a size. You can choose ANSI-16, ANSI-256 or iCE. iCE uses bright backgrounds in place of blinking. Click Create to open a new Edit tab.</p>
+<h2>Make a menu</h2>
+<ol>
+<li>Choose Box on the left. Drag from one corner to another to outline your menu. Single lines connect at intersections. The inside stays clear.</li>
+<li>Select Text and click inside the box. Type a heading. Text starts in overwrite mode and keeps existing colors. Press Insert to shift characters right. Watch the last column, where a character can be pushed out of the row.</li>
+<li>Pick FG or BG and choose a swatch. For a quick recolor, enable only Foreground under Apply Changes and draw with Pencil. Undo a stroke with Ctrl+Z.</li>
+<li>Use Select to drag around a group of cells or hold Shift and press the arrow keys. Release Shift to move the selection with the arrows. Choose Flip horizontal or Flip vertical to mirror it. Esc clears the selection. Ctrl+C copies it. Ctrl+V previews the copy. Check the edges, then press Enter to place it or Esc to cancel.</li></ol>
+<p><a href="../screenshots/editor51.png"><img src="../screenshots/editor51.png" alt="Edit workspace with a single-line box and ANSI-X heading"></a></p>
+<h2>Text, borders and fills</h2>
+<p>Open the settings for the tool in the Edit panel. Click the ends of a choice to step through it. Tab moves through fields. Check the preview before Apply. With Apply now off, the settings affect the next use of the tool.</p>
+<p>Text can wrap, run vertically or use block letters. Set Spacing for extra cells between letters. Hotkey ink highlights the character after an opening bracket, as in [D]. Set it to zero to turn highlighting off. Select a region to limit it. Ctrl+F replaces matching text within rows, keeping the colors and blink attributes. Check for clipping when the replacement is longer. Ctrl+H replaces colors.</p>
+<p>Box offers single, double, mixed lines and an ink character. Try a title, a second color, bevel, interior fill or a shadow. Effects start off. With Box or Line active, arrows draw, so switch to Pencil to move without marking the screen.</p>
+<p>To limit a fill, select a rectangle first and click Fill. Click the color you want to replace inside that area. Fill starts with solid color, exact matching, connected cells and protection enabled. Choose which parts of a cell to change. For a tiled design, copy a rectangle and choose Copied pattern. Repeating text uses the Pattern text field. Gradients use the second color. Save a style as an .axstyle file to reuse it.</p>
+<h2>Resize and check column 80</h2>
+<p>Click 79 / 80 to highlight column 80 and see how many rows use it. Some terminals wrap after the last cell. This check leaves the screen unchanged. Use Canvas to preview a 79-column copy. Review anything at the edge before accepting a trim.</p>
+<p>Canvas works in whole cells. Pick an anchor when resizing. Insert or delete a row or column at the cursor, trim edges, align the artwork or add margins. Save a project first to keep a separate editable copy.</p>
+<h2>Artwork layers</h2>
+<p>Start with one editable layer. In Advanced, open Artwork layers. Select a layer and an action, then Apply. Add a layer above the first for a heading. Turn on layer thumbnails to pick a layer or isolate it in the preview. Hide it to check the artwork underneath. Lock completed layers before drawing.</p>
+<p>Move, duplicate, rename or merge layers. To copy a layer between tabs, use Copy layer and Paste layer on a canvas of the same dimensions. Flatten visible removes hidden layers and editable effects from that canvas. Save an embedded .axp to keep the stack. ANSI and CLR exports contain the visible result.</p>
+<h2>Keyboard profiles</h2>
+<p>Press Ctrl+J. Studio is the default. Classic ANSI turns on the F-key strip. Custom lets you assign Alt plus a letter to each tool and choose CP437 codes for each set. Import, export or reset profiles here. Studio saves the active profile in workspace.axkeys beside the program. View &gt; Reset Workspace restores the panel layout.</p>
+<p><a href="keys.html">Keyboard shortcuts</a> · <a href="projects.html">Keep an editable copy</a></p>
+<footer><a href="index.html">Start here</a> · <a href="glossary.html">Glossary</a> · <a href="#guide">Back to top</a></footer>
+</article>
+</main>
+</body>
+</html>

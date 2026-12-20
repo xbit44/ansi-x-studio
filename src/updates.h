@@ -40,7 +40,7 @@ inline bool releaseVersion(const std::string& tag,Version& version){
 inline std::string releaseStatus(const std::string& data){
     auto first=data.find_first_not_of(" \t\r\n"),last=data.find_last_not_of(" \t\r\n");
     if(first==std::string::npos||data[first]!='['||data[last]!=']')return updateError;
-    Version newest{},current{0,1,0,3,1};
+    Version newest{},current{0,1,0,5,2};
     std::string name;
     for(size_t pos=0;(pos=data.find("\"tag_name\"",pos))!=std::string::npos;){
         pos+=10;
@@ -54,7 +54,7 @@ inline std::string releaseStatus(const std::string& data){
     }
     if(name.empty())return updateError;
     return std::string(newest>current?"A newer release is available.":"No newer release is available.")+
-        "\n\nInstalled: Preview 3.1\nLatest on GitHub: "+name;
+        "\n\nInstalled: Preview 5.2\nLatest on GitHub: "+name;
 }
 inline std::string checkRelease(){
     std::string data;

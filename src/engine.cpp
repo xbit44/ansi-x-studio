@@ -4,6 +4,7 @@
 #include <cctype>
 #include <cstring>
 #include "engine.h"
+#include "effects.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -33,6 +34,7 @@ Geometry geometry(const Image& src,const Options& o) {
 void applyPreset(Options& o,int preset){
     // Keep placement, output format, backdrop and terminal preview independent.
     Options n;
+    n.layers=o.layers;n.visible=o.visible;n.swatches=o.swatches;n.favorites=o.favorites;
     n.columns=o.columns;n.rows=o.rows;n.fit=o.fit;n.crop=o.crop;
     n.rich=o.rich;n.ice=o.ice;n.paper=o.paper;n.font=o.font;
     n.preset=preset;
@@ -199,6 +201,77 @@ bool mark(int ch,int x,int y,int width,int height){
 
 }
 }
+bool glyph(int c,int x,int y){return mark(c,x,y,8,16);}
+static void paintEdits(Frame& f,const Geometry& geo,const Options& o){
+    auto layer=activeLayer(o,geo);
+    Book book;
+    bool stacked=layer&&o.layers->books.count(gridKey(geo));
+    if(stacked){
+        book=bookAt(o,gridKey(geo));
+        if(book.base){
+            f.cells=book.base->cells;
+            for(auto& c:f.cells)applyPatch(c,{c,15},o);
+        }
+    }
+    if(enhanced5(o)){
+        enhance5(f,o);
+        auto& bitmap=f.bitmap;
+        const int cw=bitmap.w/f.w,ch=bitmap.h/f.h;
+        for(int i=0;i<int(f.cells.size());i++){
+            auto c=f.cells[i];
+            for(int y=0;y<ch;y++)for(int x=0;x<cw;x++)
+                bitmap.pixels[(i/f.w*ch+y)*bitmap.w+i%f.w*cw+x]=palette(mark(c.ch,x,y,cw,ch)?c.fg:c.bg,f.rich);
+        }
+        f.hidden={};
+        for(int i=0;i<int(f.cells.size());i++)if(f.cells[i].blink){
+            if(!f.hidden.w)f.hidden=bitmap;
+            for(int j=0;j<ch;j++)fill_n(&f.hidden.pixels[(i/f.w*ch+j)*bitmap.w+i%f.w*cw],cw,palette(f.cells[i].bg,f.rich));
+        }
+    }
+    if(!layer||(!o.visible&&!stacked))return;
+    if(stacked&&o.visible){
+        for(auto& sh:book.sheets)if(sh.shown&&!sh.marks->empty()){
+            for(auto& [i,p]:*sh.marks)applyPatch(f.cells[i],p,o);
+            if(sh.effect){
+                Frame tmp;tmp.w=f.w;tmp.h=f.h;tmp.rich=f.rich;tmp.cells=f.cells;
+                auto fx=make_shared<Effects>();fx->stack.emplace_back().grade[0].look=sh.effect;
+                Options settings=o;settings.effects=fx;
+                enhance5(tmp,settings);
+                for(auto& [i,p]:*sh.marks)f.cells[i]=tmp.cells[i];
+            }
+        }
+    }
+    auto& b=f.bitmap;
+    const int cw=b.w/f.w,ch=b.h/f.h;
+    auto repaint=[&](int i){
+        auto c=f.cells[i];
+        for(int y=0;y<ch;y++)for(int x=0;x<cw;x++)
+            b.pixels[(i/f.w*ch+y)*b.w+i%f.w*cw+x]=palette(mark(c.ch,x,y,cw,ch)?c.fg:c.bg,f.rich);
+    };
+    if(stacked){for(int i=0;i<f.w*f.h;i++)repaint(i);}
+    else for(auto& [i,p]:*layer){applyPatch(f.cells[i],p,o);repaint(i);}
+    f.hidden={};
+    for(int i=0;i<int(f.cells.size());i++)if(f.cells[i].blink){
+        if(!f.hidden.w)f.hidden=b;
+        for(int j=0;j<ch;j++)fill_n(&f.hidden.pixels[(i/f.w*ch+j)*b.w+i%f.w*cw],cw,palette(f.cells[i].bg,f.rich));
+    }
+}
+static void touch(Frame& f,const Geometry& geo,const Options& o){
+    paintEdits(f,geo,o);
+    // Count the visible phase only, with duplicate palette RGB values folded.
+    bool seen[256]={};
+    const int w=f.bitmap.w/f.w,h=f.bitmap.h/f.h;
+    for(auto c:f.cells){
+        if(seen[c.fg]&&seen[c.bg])continue;
+        for(int y=0;y<h&&!(seen[c.fg]&&seen[c.bg]);++y)
+            for(int x=0;x<w;++x)seen[mark(c.ch,x,y,w,h)?c.fg:c.bg]=true;
+    }
+    std::array<Pixel,256> colors{};
+    for(int n=0;n<256;++n)if(seen[n]){
+        auto p=palette(n,f.rich);
+        if(find(colors.begin(),colors.begin()+f.used,p)==colors.begin()+f.used)colors[f.used++]=p;
+    }
+}
 Frame convert(const Image& src,const Options& o,const atomic<unsigned>* ticket,unsigned id,atomic<int>* progress,bool draft){
     auto geo=geometry(src,o);
     Frame out;
@@ -207,6 +280,13 @@ Frame convert(const Image& src,const Options& o,const atomic<unsigned>* ticket,u
     Image& bm=out.bitmap;
     const int cw=fontWidths[o.font],ch=fontHeights[o.font];
     bm.w=out.w*cw;bm.h=out.h*ch;bm.pixels.resize(bm.w*bm.h);
+    // Canvas edits operate on cells, including after loading a layered project.
+    if(o.layers){
+        auto it=o.layers->books.find(gridKey(geo));
+        if(it!=o.layers->books.end()&&it->second.base){
+            touch(out,geo,o);return out;
+        }
+    }
     if(src.original && o.columns==src.original->w && out.h==src.original->h &&
        o.fit!=Manual && o.preset==Auto && o.style==Adaptive && o.pattern==Automatic &&
        !o.brightness&&!o.contrast&&!o.saturation&&!o.detail&&!o.warmth&&!o.gamma&&!o.shadows&&!o.highlights){
@@ -242,7 +322,7 @@ Frame convert(const Image& src,const Options& o,const atomic<unsigned>* ticket,u
                     fill_n(&out.hidden.pixels[(i/out.w*ch+j)*bm.w+i%out.w*cw],cw,palette(c.bg,o.rich));
             }
         }
-        return out;
+        touch(out,geo,o);return out;
     }
     Matcher matcher(o);
     ToneCurve curve(o);
@@ -328,7 +408,8 @@ Frame convert(const Image& src,const Options& o,const atomic<unsigned>* ticket,u
     try{for(unsigned i=1;i<count;i++)pool[i-1]=thread(run);}catch(const system_error&){}
     run();
     for(auto& worker:pool)if(worker.joinable())worker.join();
-    return cancelled()?Frame{}:std::move(out);
+    if(cancelled())return {};
+    touch(out,geo,o);return out;
 }
 #include "compare.inc"
 #include "artwork.inc"

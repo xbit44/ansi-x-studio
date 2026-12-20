@@ -2,3 +2,5 @@
 *.ans -text -diff
 *.ico binary
 *.png binary
+*.axp binary
+*.axpreset binary

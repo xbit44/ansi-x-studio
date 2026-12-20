@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Convert a picture · ANSI-X Studio</title>
+<link rel="stylesheet" href="studio.css">
+<script defer src="topics.js"></script>
+<script defer src="search.js"></script>
+</head>
+<body>
+<a class="skip" href="#guide">Skip to article</a>
+<header><a href="index.html">ANSI-X Studio</a><span>Offline Wiki</span><small>Preview 5.2</small></header>
+<main>
+<nav aria-label="Wiki chapters">
+<input type="search" aria-label="Search Wiki" placeholder="Search the Wiki    /" autocomplete="off">
+<output aria-live="polite"></output>
+<details open><summary>Browse chapters</summary>
+<section><h2>First steps</h2>
+<a href="index.html" data-page="index">Start here</a>
+<a href="install.html" data-page="install">Install or upgrade</a>
+<a href="tutorials.html" data-page="tutorials">Four walkthroughs</a>
+<a href="examples.html" data-page="examples">Practice files</a>
+</section>
+<section><h2>Make a screen</h2>
+<a href="convert.html" data-page="convert" aria-current="page">Convert a picture</a>
+<a href="controls.html" data-page="controls">Control guide</a>
+<a href="enhance.html" data-page="enhance">Enhance colors</a>
+<a href="workbench.html" data-page="workbench">Draw and use layers</a>
+<a href="edit.html" data-page="edit">Edit cells and colors</a>
+<a href="projects.html" data-page="projects">Projects and recovery</a>
+</section>
+<section><h2>Put it on your BBS</h2>
+<a href="terminal.html" data-page="terminal">Terminal Preview</a>
+<a href="output.html" data-page="output">Export settings</a>
+<a href="batch.html" data-page="batch">Batch jobs</a>
+<a href="bbs.html" data-page="bbs">Legacy artwork</a>
+<a href="boards.html" data-page="boards">Board setup tips</a>
+</section>
+<section><h2>Reference</h2>
+<a href="keys.html" data-page="keys">Keyboard shortcuts</a>
+<a href="faq.html" data-page="faq">Troubleshooting</a>
+<a href="glossary.html" data-page="glossary">Glossary</a>
+<a href="changes.html" data-page="changes">What’s new</a>
+</section>
+</details>
+</nav>
+<article id="guide">
+<h1>Convert a picture</h1>
+<p>Use <strong>Convert</strong> for a photo, logo or drawing. For a .ANS or .CLR menu, start with <a href="enhance.html">Enhance</a> or <a href="edit.html">Edit</a>.</p>
+<ol>
+<li>Press Ctrl+O or drop a picture onto the canvas. Start with <strong>80 × Auto</strong> and <strong>Fit</strong> in Framing.</li>
+<li>For a close-up, press C and drag a box. Drag inside to move it or outside to start over. Drag anywhere on a cyan side to change width alone, the top or bottom for height, or a corner for both. Watch the size in source pixels and check the Navigator. Enter accepts the crop and Esc cancels it. Choose Framing &gt; Fit to remove it.</li>
+<li>Pick <strong>ANSI-16</strong> for older terminals or <strong>ANSI-256</strong> for a wider palette. Start with Auto and Adaptive. For a logo try Logo and set Dithering to None.</li>
+<li>Choose <strong>Split</strong> and drag the cyan handle. Side by side compares the picture with the conversion. <strong>Compare Formats</strong> (Ctrl+D) compares the two palettes without switching your export choice.</li></ol>
+<figure><a href="../screenshots/workspace.png"><img src="../screenshots/workspace.png" alt="Nightwave sunset and its 80 by 25 ANSI-16 conversion in Split view"></a><figcaption>The top Fit button changes zoom. Size and Framing on the right change the saved picture.</figcaption></figure>
+<p>Wait for <strong>Ready</strong>, then press Ctrl+T to check the caller screen. Ctrl+E exports the selected version. Ctrl+Shift+E exports both. Choose File &gt; Save embedded project to keep the picture and your settings.</p>
+<h2>Picture formats and limits</h2>
+<p>Start with PNG or JPEG and keep each image at or below 48 megapixels. On Windows you can also try BMP, GIF frames, TIFF, static WebP, 8-bit indexed or 24-bit PCX and truecolor 24/32-bit TGA. The WebP, PCX and TGA readers accept files up to 192 MiB. The frame arrows step through decoded frames. Some GIF frames contain only the parts that changed.</p>
+<p>Linux and FreeBSD use the installed GdkPixbuf loaders and open a static picture. If a format is unavailable, save a separate PNG with your image editor. Ctrl+V also pastes a bitmap in Convert.</p>
+<p><a href="controls.html">Fine-tune the conversion</a> · <a href="output.html">Choose an export format</a></p>
+<footer><a href="index.html">Start here</a> · <a href="glossary.html">Glossary</a> · <a href="#guide">Back to top</a></footer>
+</article>
+</main>
+</body>
+</html>

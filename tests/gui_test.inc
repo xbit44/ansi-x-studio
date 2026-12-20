@@ -1,3 +1,4 @@
+#include "editor.h"
 static int testStudio(Studio& s,int argc,char** argv){
     auto check=[](bool ok,const char* what){if(!ok){cerr<<"Failed: "<<what<<"\n";exit(2);}};
     auto pump=[](){for(int i=0;i<12;i++){while(gtk_events_pending())gtk_main_iteration();g_usleep(4000);}};
@@ -5,7 +6,7 @@ static int testStudio(Studio& s,int argc,char** argv){
         GdkEventKey ev{};ev.type=GDK_KEY_PRESS;ev.keyval=code;ev.state=state;
         gboolean used=false;g_signal_emit_by_name(w,"key-press-event",&ev,&used);
     };
-    pump();
+    pump();editorTests(".");cout<<"PASS editor tests"<<endl;
     for(int i=2;i<argc;i++){
         auto path=fs::absolute(argv[i]);s.openFile(path);
         check(s.file==path&&s.frame.w==80&&s.frame.h>0,"load");
@@ -82,6 +83,10 @@ static int testStudio(Studio& s,int argc,char** argv){
     drag(60,80,400,700);check(s.crop.w==340&&s.crop.h==620,"drag crop");
     drag(120,260,150,280);check(s.crop.x==90&&s.crop.y==100,"move crop");
     drag(430,720,470,730);check(s.crop.w==380&&s.crop.h==630,"corner resize");
+    drag(90,300,115,400);check(s.crop.x==115&&s.crop.w==355&&s.crop.y==100&&s.crop.h==630,"left edge");
+    drag(470,300,455,400);check(s.crop.w==340&&s.crop.y==100&&s.crop.h==630,"right edge");
+    drag(320,100,260,115);check(s.crop.y==115&&s.crop.h==615&&s.crop.x==115&&s.crop.w==340,"top edge");
+    drag(290,730,260,710);check(s.crop.h==595&&s.crop.x==115&&s.crop.w==340,"bottom edge");
     auto live=encode(s.frame);s.command(Apply);pump();
     check(s.opt.fit==Manual&&manual()&&live==encode(s.frame),"apply live crop");
     s.command(Undo);pump();check(s.opt.fit==Contain,"undo crop");
@@ -97,7 +102,35 @@ static int testStudio(Studio& s,int argc,char** argv){
     s.command(Side);check(!gtk_widget_get_visible(s.sidebar),"hide sidebar");s.command(Side);
     s.command(Grid);check(s.grid,"grid");
     cout<<"PASS split grip, toolbar and dropdown crop, move, resize, live apply, undo, redo, Fit, Escape, colors, panel, grid"<<endl;
-    check(string(defaultName(true,false))=="ansi-x-256.ans"&&string(defaultName(true,true))=="ansi-x.ans","filename");
+    check(PictureName52{}.suggest("8086.png",{},true,false)=="8086-256.ans"&&PictureName52{}.suggest("8086.png",{},true,true)=="8086.ans","filename");
     cout<<"PASS precision, undo, preview, crop, names, paired export"<<endl;
+    s.opt.columns=79;s.opt.rows=0;s.opt.contrast=3;s.opt.rich=true;s.sync();s.render();pump();
+    auto previous=s.current4;
+    auto legacy=readArtwork(fs::path(std::getenv("AX_SAMPLES"))/"welcome.ans");
+    s.load(importGrid(legacy,80),"welcome.ans");pump();check(s.opt.rows==22,"legacy height");
+    s.openFile(fs::absolute(argv[2]));pump();check(s.opt.rows==0&&s.opt.columns==79&&s.opt.rich&&s.opt.contrast==3,"photo separation");
+    s.select4(previous);pump();check(s.opt.columns==79&&s.opt.contrast==3,"restore tab");
+    s.openProject4("editor.axp");pump();
+    check(s.editing4&&s.frame.cells[12].blink&&gtk_widget_get_visible(s.edPanel),"open project");
+    s.editorAction4(3);s.editorKey4('Z');pump();
+    check(s.frame.cells[0].ch=='Z',"type cell");
+    s.command(Undo);pump();check(s.frame.cells[0].ch=='H',"undo text");
+    s.command(Redo);pump();check(s.frame.cells[0].ch=='Z',"redo text");
+    s.editorAction4(5);s.brush.selection={0,0,2,1};s.editorAction4(50);
+    int last=s.current4;
+    s.select4(0);pump();s.command(Studio::Edit4);pump();s.editorAction4(51);
+    s.editorKey4(-2);s.editorKey4(13);pump();
+    check(s.frame.cells[1].ch=='Z',"cross-tab paste");
+    s.select4(last);pump();check(s.frame.cells[0].ch=='Z',"tab isolation");
+    s.recoveryRoot="test-recovery";s.recoverNow4();
+    check(fs::exists(s.pages[last].recovery),"recovery");
+    s.capture4();auto snap=s.snapshot4(last);
+    storeFile("edited.axp",projectBytes(snap),true);
+    s.tabEvent4(last,true);s.tabEvent4(1,false);check(s.current4==1,"reorder");
+    s.extra4(Studio::Convert4);pump();check(!gtk_widget_get_visible(s.edPanel),"convert");
+    Studio::Batch4Job job;job.folder="batch";fs::create_directories(job.folder);job.inputs={argv[2]};
+    job.jobs=planBatch(job.inputs,job.folder,2);job.start();job.worker.join();
+    check(job.done==2,"batch both");job.start();job.worker.join();check(job.skipped==2,"batch skip");
+    cout<<"PASS project, text, undo, redo, paste, tabs, recovery, batch"<<endl;
     gtk_widget_destroy(s.win);return 0;
 }

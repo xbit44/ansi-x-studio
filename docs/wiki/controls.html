@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conversion controls · ANSI-X Studio</title>
+<link rel="stylesheet" href="studio.css">
+<script defer src="topics.js"></script>
+<script defer src="search.js"></script>
+</head>
+<body>
+<a class="skip" href="#guide">Skip to article</a>
+<header><a href="index.html">ANSI-X Studio</a><span>Offline Wiki</span><small>Preview 5.2</small></header>
+<main>
+<nav aria-label="Wiki chapters">
+<input type="search" aria-label="Search Wiki" placeholder="Search the Wiki    /" autocomplete="off">
+<output aria-live="polite"></output>
+<details open><summary>Browse chapters</summary>
+<section><h2>First steps</h2>
+<a href="index.html" data-page="index">Start here</a>
+<a href="install.html" data-page="install">Install or upgrade</a>
+<a href="tutorials.html" data-page="tutorials">Four walkthroughs</a>
+<a href="examples.html" data-page="examples">Practice files</a>
+</section>
+<section><h2>Make a screen</h2>
+<a href="convert.html" data-page="convert">Convert a picture</a>
+<a href="controls.html" data-page="controls" aria-current="page">Control guide</a>
+<a href="enhance.html" data-page="enhance">Enhance colors</a>
+<a href="workbench.html" data-page="workbench">Draw and use layers</a>
+<a href="edit.html" data-page="edit">Edit cells and colors</a>
+<a href="projects.html" data-page="projects">Projects and recovery</a>
+</section>
+<section><h2>Put it on your BBS</h2>
+<a href="terminal.html" data-page="terminal">Terminal Preview</a>
+<a href="output.html" data-page="output">Export settings</a>
+<a href="batch.html" data-page="batch">Batch jobs</a>
+<a href="bbs.html" data-page="bbs">Legacy artwork</a>
+<a href="boards.html" data-page="boards">Board setup tips</a>
+</section>
+<section><h2>Reference</h2>
+<a href="keys.html" data-page="keys">Keyboard shortcuts</a>
+<a href="faq.html" data-page="faq">Troubleshooting</a>
+<a href="glossary.html" data-page="glossary">Glossary</a>
+<a href="changes.html" data-page="changes">What’s new</a>
+</section>
+</details>
+</nav>
+<article id="guide">
+<h1>Conversion controls</h1>
+<p>In <strong>Convert</strong>, press Tab if the settings panel is hidden. Drag its left edge to widen it. Use the wheel over the panel to reach the lower controls. Hover over a setting for a hint.</p>
+<p><a href="#backdrop">Backdrop</a> · <a href="#picture">Size and framing</a> · <a href="#presets">Presets and blocks</a> · <a href="#sliders">All sliders</a> · <a href="#advanced">Advanced</a></p>
+<h2 id="backdrop">Backdrop</h2>
+<p>Backdrop fills transparent pixels and empty margins before Studio makes the ANSI. <strong>Black</strong> blends into most BBS screens. <strong>Gray</strong> helps you see dark edges on a cutout. <strong>White</strong> suits artwork meant for a light background. The setting leaves the workspace and your source file alone.</p>
+<p>See no change? A solid image filling the frame has no empty space. Open <code>nightwave-source.png</code>, set Size to <strong>80 × 50</strong> and Framing to <strong>Fit</strong>. Switch Black to White and look above and below the sunset in ANSI view. Return to Black and 80 × Auto.</p>
+<h2 id="picture">Size and framing</h2>
+<dl>
+<dt>Format</dt><dd>Sets the output palette, just like the top ANSI-16 and ANSI-256 buttons. A 12-color menu can use 12 colors in both. Use <a href="enhance.html">Enhance</a> to add shading.</dd>
+<dt>Size</dt><dd>Columns run across. Rows run down. Auto calculates the height from the picture. Try 80 × Auto, 79 × Auto for a troublesome last column, 80 × 24 for a prompt, or 80 × 25 for a whole screen. Use 80 × 50, 132 or 160 columns only if the caller can display them. Custom allows 1–320 columns and up to 1,000 rows, with a 100,000-cell limit.</dd>
+<dt>Framing</dt><dd>Fit keeps the full image and pads the edges. Fill trims around the center. Stretch fills the chosen dimensions and can distort faces. Manual crop uses the rectangle you choose and may still leave margins at a fixed size.</dd></dl>
+<h2 id="presets">Preset, Blocks and Use</h2>
+<p>Choose the preset first. It resets the conversion sliders and block style. Size, framing, output palette, backdrop and font stay in place.</p>
+<dl>
+<dt>Auto, Photograph and High Detail</dt><dd>Auto starts neutral. Photograph softens transitions and lifts shadows. High Detail emphasizes fine lines. If hair or foliage looks noisy, reduce Detail.</dd>
+<dt>Logo, Cartoon and Pixel Art</dt><dd>Logo and Cartoon use Solid Edge with stronger colors. Pixel Art uses Half Block for hard edges.</dd>
+<dt>Classic ANSI and Small Screen</dt><dd>Classic ANSI gives a patterned retro look. Small Screen emphasizes outlines at tight sizes. Set the size separately.</dd>
+<dt>Blocks</dt><dd>Adaptive mixes characters to match each area. Solid Edge favors outlines, Soft Shade favors smooth tones and Retro Blend adds texture. Half Block splits cells. Full Block uses solid cells. Custom exposes <strong>Use</strong> with Horizontal + shade, Vertical + shade, Horizontal only, Vertical only or Shades only.</dd></dl>
+<h2 id="sliders">Fine adjustments</h2>
+<p>Click a slider and use Left or Right for one step. Add Shift for ten. Click the value to type <code>-3</code> or <code>+3</code>. Enter accepts and Esc cancels. Double-click a slider to reset it. Ctrl+Z undoes a change. Reset adjustments restores the sliders. Reapply a preset for its values.</p>
+<p>The eight picture adjustments run from −100 to +100 and start at 0 with Auto. Expand <strong>Advanced</strong> for the extra controls.</p>
+<dl>
+<dt>Brightness and Contrast</dt><dd>Brightness shifts everything lighter or darker. Raise Contrast to separate light from dark. Reduce it if shadows turn solid black.</dd>
+<dt>Saturation and Warmth</dt><dd>Saturation changes color intensity. −100 removes color. Move Warmth left for a cooler picture or right for warmer tones.</dd>
+<dt>Detail and Gamma</dt><dd>Raise Detail for sharper edges or lower it to soften noise. Raise Gamma to lighten the middle tones.</dd>
+<dt>Shadows and Highlights</dt><dd>Raise Shadows to reveal a dark jacket. Lower Highlights to keep detail in clouds or bright armor.</dd></dl>
+<h2 id="advanced">Dithering and font</h2>
+<p>Dithering mixes nearby colors. Auto uses Floyd-Steinberg for Soft Shade, Ordered 4x4 for Retro Blend and Sierra Lite for High Detail with Adaptive. Standard Adaptive and Solid Edge start without dithering. Choose None for flat logos. Ordered 2x2, 4x4 and 8x8 use repeating patterns. Floyd-Steinberg, Atkinson and Sierra Lite spread color differences into neighboring cells. Compare them on a sky or face at actual size (Ctrl+1).</p>
+<p>These three sliders run from 0 to 100. The values below are the Auto starting points. Choose a dithering method to see their effect.</p>
+<dl>
+<dt>Strength · 55</dt><dd>Raise for more mixing. Zero turns dithering off.</dd>
+<dt>Edge guard · 65</dt><dd>Raise to keep dots away from sharp outlines.</dd>
+<dt>Flat guard · 50</dt><dd>Raise to reduce speckles in areas of one color.</dd>
+<dt>Font</dt><dd>Start with VGA 8x16. Try Wide 9x16, EGA 8x14, Compact 8x8 or Mini 6x10 to check proportions. Your caller’s terminal supplies its own font.</dd></dl>
+<p><strong>Smart Preview</strong> shows a quick draft while you adjust the picture. Release the slider and wait for Ready before exporting. Use the Edit menu to turn it off.</p>
+<h2>Starting settings to try</h2>
+<dl>
+<dt>Photo on a classic board</dt><dd>Try ANSI-16, 80 × Auto and Photograph. Keep Soft Shade. Try Strength 30 if the face looks grainy. Check the height in Terminal Preview.</dd>
+<dt>Small welcome logo</dt><dd>Try ANSI-16, 80 × 24, Fit, Logo, Solid Edge and Dithering set to None. Use Black behind a transparent logo on a black screen.</dd>
+<dt>Detailed 256-color picture</dt><dd>Try ANSI-256, 80 × Auto, High Detail and Adaptive. Check at actual size. Compare with Photograph before you settle on an export.</dd>
+</dl>
+<p><a href="tutorials.html">Try these settings</a> · <a href="keys.html">Keyboard shortcuts</a> · <a href="terminal.html">Check the result</a></p>
+<footer><a href="index.html">Start here</a> · <a href="glossary.html">Glossary</a> · <a href="#guide">Back to top</a></footer>
+</article>
+</main>
+</body>
+</html>

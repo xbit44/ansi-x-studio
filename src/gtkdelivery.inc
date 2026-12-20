@@ -1,11 +1,12 @@
     void configure(){
         W dlg=gtk_dialog_new_with_buttons("Export settings",GTK_WINDOW(win),GTK_DIALOG_MODAL,
                     "Cancel",GTK_RESPONSE_CANCEL,"Apply",GTK_RESPONSE_ACCEPT,nullptr);
+        dialogHelp52(dlg,"output");
         auto area=gtk_dialog_get_content_area(GTK_DIALOG(dlg));
         gtk_container_set_border_width(GTK_CONTAINER(area),16);
         auto layout=pack(area,gtk_grid_new());
         auto g=GTK_GRID(layout);
-        gtk_grid_set_row_spacing(g,8);gtk_grid_set_column_spacing(g,14);
+        gtk_grid_set_row_spacing(g,5);gtk_grid_set_column_spacing(g,14);
         int row=0;
         auto add=[&](const char* name,W value){
             if(name){
@@ -41,6 +42,14 @@
             if(gtk_widget_has_focus(w))gtk_combo_box_set_active(GTK_COMBO_BOX(p),2);
         }),profile);
         W name=field("Title",output.title,35),author=field("Author",output.author,20),group=field("Group",output.group,20);
+        W naming=list("Picture exports",pictureNames52,pref5.picture.mode);
+        W custom=field("Custom name",pref5.picture.custom,80);
+        gtk_widget_set_tooltip_text(naming,"Suggest a filename for image conversions. You can edit it before exporting.");
+        gtk_widget_set_tooltip_text(custom,"Enter just the name. Studio adds the extension.");
+        gtk_widget_set_sensitive(custom,pref5.picture.mode==2);
+        connectSignal(naming,"changed",G_CALLBACK(+[](W w,W entry){
+            gtk_widget_set_sensitive(entry,gtk_combo_box_get_active(GTK_COMBO_BOX(w))==2);
+        }),custom);
         add(nullptr,gtk_separator_new(GTK_ORIENTATION_HORIZONTAL));
         add(nullptr,gtk_label_new("Export Both always writes ANSI-16 and ANSI-256."));
         W suffix=field("256 suffix",output.suffix,32);
@@ -55,7 +64,11 @@
             if(!d.optimize||d.clear||d.home||d.sauce!=(d.profile==1))d.profile=2;
             d.title=gtk_entry_get_text(GTK_ENTRY(name));d.author=gtk_entry_get_text(GTK_ENTRY(author));
             d.group=gtk_entry_get_text(GTK_ENTRY(group));d.suffix=gtk_entry_get_text(GTK_ENTRY(suffix));
-            try{d.validate();}
+            try{
+                d.validate();
+                pref5.picture.set(gtk_combo_box_get_active(GTK_COMBO_BOX(naming)),gtk_entry_get_text(GTK_ENTRY(custom)));
+                saveSettings5();
+            }
             catch(exception& e){
                 W err=gtk_message_dialog_new(GTK_WINDOW(dlg),GTK_DIALOG_MODAL,GTK_MESSAGE_ERROR,GTK_BUTTONS_CLOSE,"%s",e.what());
                 gtk_dialog_run(GTK_DIALOG(err));gtk_widget_destroy(err);continue;
@@ -68,10 +81,13 @@
     }
     void openFile(const fs::path& path){
         try{
+            if(ext4(path)==".axp"){openProject4(path);return;}
+            if(ext4(path)==".axpreset"&&current4>=0){auto o=fromPreset(read4(path,65536),opt);geometry(src,o);remember();opt=o;flatten();refresh4();return;}
             if(!artworkPath(path)){load(readPicture(path.string()),path);return;}
             auto art=readArtwork(path);
             W dlg=gtk_dialog_new_with_buttons("Open static artwork",GTK_WINDOW(win),GTK_DIALOG_MODAL,
                         "Cancel",GTK_RESPONSE_CANCEL,"Open",GTK_RESPONSE_ACCEPT,nullptr);
+            dialogHelp52(dlg,"bbs");
             W area=gtk_dialog_get_content_area(GTK_DIALOG(dlg));
             gtk_container_set_border_width(GTK_CONTAINER(area),16);
             pack(area,gtk_label_new(art.sauce?"SAUCE detected. Check the column count.":"No SAUCE width found. Studio suggests 80 columns."));
@@ -92,10 +108,9 @@
             gtk_widget_destroy(dlg);
             if(!width)return;
             auto im=importGrid(art,width);
-            useGrid(opt,im);
-            output.format=opt.ice&&!opt.rich?IceANSI:CurrentANSI;
-            output.title=art.title;output.author=art.author;output.group=art.group;
-            load(std::move(im),path);
+            Page4 d;useGrid(d.opts,im);d.path=path;d.image=make_shared<Image>(move(im));
+            d.output.format=d.opts.ice&&!d.opts.rich?IceANSI:CurrentANSI;
+            d.output.title=art.title;d.output.author=art.author;d.output.group=art.group;d.output.sauce=art.sauce;add4(move(d));
         }catch(exception& e){message(e.what());}
     }
     void choose(bool save,bool both=false){
@@ -112,7 +127,7 @@
             if(!save){
                 auto images=gtk_file_filter_new();gtk_file_filter_set_name(images,"Images and static artwork");
                 gtk_file_filter_add_pixbuf_formats(images);
-                for(auto pattern:{"*.[Aa][Nn][Ss]","*.[Cc][Ll][Rr]","*.[Aa][Ss][Cc]","*.[Bb][Ii][Nn]","*.[Ii][Cc][Ee]"})gtk_file_filter_add_pattern(images,pattern);
+                for(auto pattern:{"*.[Aa][Xx][Pp]","*.[Aa][Nn][Ss]","*.[Cc][Ll][Rr]","*.[Aa][Ss][Cc]","*.[Bb][Ii][Nn]","*.[Ii][Cc][Ee]"})gtk_file_filter_add_pattern(images,pattern);
                 gtk_file_chooser_add_filter(chooser,images);
                 auto all=gtk_file_filter_new();gtk_file_filter_set_name(all,"All files");
                 gtk_file_filter_add_pattern(all,"*");gtk_file_chooser_add_filter(chooser,all);
@@ -127,12 +142,15 @@
             return path;
         };
         try{
-            string initial=d.format==CurrentANSI?defaultName(opt.rich,both):string("ansi-x")+extensions[d.format];
-            auto path=pick(initial,file.parent_path(),false);
+            string initial=pref5.picture.suggest(file,d,opt.rich,both,bool(src.original)).string();
+            if(save&&risk5(d.format))return;
+            auto dir=file.parent_path();
+            if(save&&enhanced5(opt)){auto name=pref5.suggest(file,opt.rich&&!both,extensions[d.format]);initial=name.filename().string();dir=name.parent_path();}
+            auto path=pick(initial,dir,false);
             if(path.empty())return;
             if(!save){openFile(path);return;}
             validateTarget(path,file,d.format);
-            auto second=pairedPath(path,d);
+            auto second=second5(path,d,file);
             if(both){
                 if(d.ask)second=pick(second.filename().string(),second.parent_path(),true);
                 if(second.empty())return;
@@ -149,9 +167,9 @@
             auto o=opt;if(both)o.rich=false;
             auto first=deliver(src,o,d);string extra;
             if(both){o.rich=true;extra=deliver(src,o,d);}
-            storeFile(path,first,a);
+            writeWithBackup(path,first,store4);if(enhanced5(opt))remember5(path);
             if(both){
-                try{storeFile(second,extra,b);}
+                try{writeWithBackup(second,extra,store4);}
                 catch(...){throw runtime_error("ANSI-16 saved. Could not save ANSI-256. Check the destination.");}
             }
             message("Saved "+path.string()+(both?" and "+second.filename().string():""));

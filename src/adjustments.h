@@ -34,7 +34,34 @@ inline constexpr Adjustment adjustments[]={
     {"Shadows",&Options::shadows},{"Highlights",&Options::highlights}
 };
 inline constexpr int sliderCount=sizeof(adjustments)/sizeof(Adjustment);
-inline const char* defaultName(bool rich,bool both){
-    return rich&&!both?"ansi-x-256.ans":"ansi-x.ans";
+// Keep the same guidance on the Windows and GTK inspectors.
+inline const char* conversionHint(std::string_view title){
+    if(title=="Format")return "Choose the output palette. Use Enhance to add new shades to a menu.";
+    if(title=="Size")return "Set columns and rows. Auto keeps proportions. Try 80 x 24 to leave a prompt row.";
+    if(title=="Framing")return "Fit keeps the picture. Fill trims edges. Manual crop lets you choose the area.";
+    if(title=="Preset")return "Start with a picture style. Changing presets resets the conversion sliders.";
+    if(title=="Blocks")return "Choose which block and shade characters can draw the picture.";
+    if(title=="Use")return "Limit Custom blocks to horizontal, vertical or shaded characters.";
+    if(title=="Backdrop")return "Fills transparent pixels and empty margins in the ANSI output. Try Black for a BBS.";
+    if(title=="Font")return "Preview character proportions. The caller chooses the terminal font.";
+    if(title=="Dithering")return "Mix nearby colors to smooth gradients. Choose None for clean, flat areas.";
+    return "";
+}
+inline std::string sliderHint(int i){
+    static constexpr const char* tips[]={
+        "Lighten or darken the picture.",
+        "Increase or soften the difference between light and dark.",
+        "Reduce or boost color. Use -100 for grayscale.",
+        "Set the amount of dithering. Zero disables it.",
+        "Reduce dithering near edges to keep outlines crisp.",
+        "Reduce speckling in areas of solid color.",
+        "Raise to sharpen detail or lower to soften it.",
+        "Raise to lighten midtones or lower to darken them.",
+        "Shift colors toward blue or red.",
+        "Lighten or darken the darker areas.",
+        "Adjust the brighter areas of the picture."
+    };
+    static_assert(sizeof(tips)/sizeof(*tips)==sliderCount);
+    return std::string(tips[i])+" Arrows 1, Shift 10. Double-click track to reset.";
 }
 }

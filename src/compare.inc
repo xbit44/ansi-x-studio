@@ -8,7 +8,7 @@ void comparison(Frame& frame,const Image& src,const Options& o,bool colors,bool 
     if(colors){
         Options other=o;other.rich=!o.rich;
         auto second=convert(src,other,ticket,id,nullptr,draft);
-        alternate=std::move(second.bitmap);alternateOff=std::move(second.hidden);
+        frame.alternateUsed=second.used;alternate=std::move(second.bitmap);alternateOff=std::move(second.hidden);
         if(!alternate.w||cancelled())return;
     }
     const int w=image.w,h=image.h,gutter=12;

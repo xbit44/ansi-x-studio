@@ -1,6 +1,10 @@
-# Building ANSI-X Studio Preview 3.1
+# Building ANSI-X Studio Preview 5.2
 
 Use CMake 3.22 or later and a C++17 compiler. Run the commands from the root of a checkout or a source ZIP extracted into its own folder.
+
+## Application icon
+
+The checked-in artwork is ready to build. To update the X, edit the palette or pixel pattern in `src/icon.py` and run `python src/icon.py` from the repository root. Keep the generated Windows resource `src/ax.ico`, GTK pixel table `src/logo.h` and Unix launcher icon `src/ansi-x.png` together. Include `ansi-x.png` next to `ansi-x` in the Linux and FreeBSD archives.
 
 ## Windows
 
@@ -13,7 +17,7 @@ cmake --build build-x64 --config Release
 .\build-x64\Release\ANSI-X.exe
 ```
 
-For 32-bit Windows, use `-A Win32` and a separate `build-x86` folder. If you distribute the executable, include the MIT license and the [libwebp notices](docs/libwebp.txt).
+For 32-bit Windows, use `-A Win32` and a separate `build-x86` folder. If you distribute the executable, include the MIT license and the [libwebp notices](licenses/libwebp.txt).
 
 To run the conversion checks, put one or more supported pictures in a dedicated input folder. Use a new output folder. The test writes ANSI files and matching cell grids for each image.
 
@@ -28,7 +32,7 @@ Install a C++17 toolchain, CMake, Ninja, pkg-config or pkgconf, and the developm
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
-./build/ansi-x docs/nightwave.png
+./build/ansi-x examples/nightwave-source.png
 ```
 
 For the optional GTK checks, compile a separate test executable. Run it from an empty scratch directory because it writes test exports and a PNG there.
@@ -37,8 +41,21 @@ For the optional GTK checks, compile a separate test executable. Run it from an 
 c++ -std=c++17 -O2 -ffp-contract=off -pthread -Itests -DAX_GUI_TEST \
   src/unix.cpp src/engine.cpp $(pkg-config --cflags --libs gtk+-3.0) -o build/check
 mkdir build/test-output
-(cd build/test-output && ../check --test ../../docs/nightwave.png)
+(cd build/test-output && ../check --test ../../examples/nightwave-source.png)
 ```
+
+## Offline help
+
+For a local test, copy the complete `docs` and `examples` directories beside the executable. Include `licenses`, the platform README and the license in a portable package. The Wiki works from local files. Python is needed only to refresh or check the index during development.
+
+After changing the HTML guides, run these commands from the checkout with Python 3.9 or later.
+
+```sh
+python3 tools/wiki_index.py
+python3 tools/wiki_index.py --check
+```
+
+On Windows use `py -3` in place of `python3`. Include the resulting `docs/wiki/topics.js` with the guides. Check offline search, the Help menu and contextual help in each extracted package.
 
 ## Manual check
 

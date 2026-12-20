@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terminal Preview · ANSI-X Studio</title>
+<link rel="stylesheet" href="studio.css">
+<script defer src="topics.js"></script>
+<script defer src="search.js"></script>
+</head>
+<body>
+<a class="skip" href="#guide">Skip to article</a>
+<header><a href="index.html">ANSI-X Studio</a><span>Offline Wiki</span><small>Preview 5.2</small></header>
+<main>
+<nav aria-label="Wiki chapters">
+<input type="search" aria-label="Search Wiki" placeholder="Search the Wiki    /" autocomplete="off">
+<output aria-live="polite"></output>
+<details open><summary>Browse chapters</summary>
+<section><h2>First steps</h2>
+<a href="index.html" data-page="index">Start here</a>
+<a href="install.html" data-page="install">Install or upgrade</a>
+<a href="tutorials.html" data-page="tutorials">Four walkthroughs</a>
+<a href="examples.html" data-page="examples">Practice files</a>
+</section>
+<section><h2>Make a screen</h2>
+<a href="convert.html" data-page="convert">Convert a picture</a>
+<a href="controls.html" data-page="controls">Control guide</a>
+<a href="enhance.html" data-page="enhance">Enhance colors</a>
+<a href="workbench.html" data-page="workbench">Draw and use layers</a>
+<a href="edit.html" data-page="edit">Edit cells and colors</a>
+<a href="projects.html" data-page="projects">Projects and recovery</a>
+</section>
+<section><h2>Put it on your BBS</h2>
+<a href="terminal.html" data-page="terminal" aria-current="page">Terminal Preview</a>
+<a href="output.html" data-page="output">Export settings</a>
+<a href="batch.html" data-page="batch">Batch jobs</a>
+<a href="bbs.html" data-page="bbs">Legacy artwork</a>
+<a href="boards.html" data-page="boards">Board setup tips</a>
+</section>
+<section><h2>Reference</h2>
+<a href="keys.html" data-page="keys">Keyboard shortcuts</a>
+<a href="faq.html" data-page="faq">Troubleshooting</a>
+<a href="glossary.html" data-page="glossary">Glossary</a>
+<a href="changes.html" data-page="changes">What’s new</a>
+</section>
+</details>
+</nav>
+<article id="guide">
+<h1>Terminal Preview</h1>
+<p>Will a caller see the whole menu before the board asks for a command? Open <strong>switchboard.ans</strong> from File &gt; Open Example. Choose <strong>Terminal Preview</strong> beside Edit, use View &gt; Terminal Preview or press <strong>Ctrl+T</strong>.</p>
+<a href="../screenshots/terminal52.png"><img src="../screenshots/terminal52.png" alt="The Switchboard menu in an 80 by 25 Terminal Preview window"></a>
+<h2>Leave room for the prompt</h2>
+<p>Turn on <strong>Prompt</strong>. The simulated prompt adds one line after the art. Watch the row numbers under the screen. If they start at 2, your first line has scrolled away. Try Page up or the mouse wheel. To keep the top line visible on an 80 by 25 board, leave the last row free by exporting 24 rows or fewer.</p>
+<p>Press Tab or Shift+Tab to move between controls and Enter to choose. Close returns to your document. Preview settings, the example prompt and the column outline never change your saved menu. This is a local simulation of a fresh ANSI export from the active tab, including applied edits. It does not dial a board, play a recording, execute BBS commands or replay the original file byte by byte.</p>
+<h2>Try another caller screen</h2>
+<ul>
+<li>Start at 80 by 25 and IBM VGA 8x16. Choose 24, 43 or 50 rows or choose Custom. Type 1 to 320 columns, press Tab, then type 1 to 200 rows and press Enter. Changing the terminal size leaves the artwork at its original width.</li>
+<li>Choose VGA, Wide, EGA, Compact or Mini to check character proportions. These use Studio’s bitmap rendering. A caller’s own font may differ.</li>
+<li>Colors follow the artwork initially. Choose ANSI-16 to approximate a 256-color screen on a smaller palette. Choose Use artwork to restore the original palette. Switching to ANSI-256 keeps existing colors. Use Enhance in Studio for new shades.</li>
+<li>Toggle Blink and iCE to see blinking letters or bright backgrounds. Inspect both phases before saving a picture.</li></ul>
+<h2>Check the right edge</h2>
+<p>Choose <strong>Compatibility check</strong> or <strong>Check issues</strong> to review the whole screen. Turn on <strong>Column 80</strong> at widths of 80 or more. The outline shows the last column of a standard BBS screen. Try Custom with 79 columns to see where a line breaks.</p>
+<p>Below 80 columns Studio writes a line break between rows. At 80 and above, use the same width as the artwork and keep <strong>Wrap</strong> on. Otherwise lines can run together. With Wrap off each new character at the right edge replaces the previous one.</p>
+<p>The checker flags possible BBS commands, ignored control codes from the current import, color limits, wrapping and height. Unsupported escape sequences may prevent a file from opening. Save the original separately. A clean check cannot predict local terminal settings or what a board does to the file. Try the final export in SyncTERM and on a test board.</p>
+<h2>Watch the screen draw</h2>
+<p>Start at Instant. <strong>Play 9600</strong> starts at 9600 baud. Choose a speed from 300 to 115200 baud to play from the start. Press Space to pause, resume or replay. Drag the progress line at a timed speed to pause at a particular point. Press R to restart. Scrolling back during playback pauses the stream. Use Up, Down, Page Up, Page Down, Home or End.</p>
+<p>Time assumes ten bits per byte. Instant shows a 115200 baud estimate. The byte count includes any SAUCE footer on disk. Timing includes the ANSI color and positioning commands and excludes SAUCE, the sample prompt and network delays. Even if you select PNG, ASCII or BIN in Export settings, this window previews ANSI.</p>
+<h2>Capture the screen</h2>
+<p>Press F11 to hide controls. Press F11 or Esc to return. Choose <strong>Save PNG</strong> or press P to save the visible rows and current blink phase, including the sample prompt if visible. At 80 by 25 in VGA the lossless PNG is 640 by 400, regardless of window size. Esc closes an open panel first, then returns from full screen or closes the preview.</p>
+<footer><a href="index.html">Start here</a> · <a href="glossary.html">Glossary</a> · <a href="#guide">Back to top</a></footer>
+</article>
+</main>
+</body>
+</html>

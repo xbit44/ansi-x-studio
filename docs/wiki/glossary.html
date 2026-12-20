@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glossary · ANSI-X Studio</title>
+<link rel="stylesheet" href="studio.css">
+<script defer src="topics.js"></script>
+<script defer src="search.js"></script>
+</head>
+<body>
+<a class="skip" href="#guide">Skip to article</a>
+<header><a href="index.html">ANSI-X Studio</a><span>Offline Wiki</span><small>Preview 5.2</small></header>
+<main>
+<nav aria-label="Wiki chapters">
+<input type="search" aria-label="Search Wiki" placeholder="Search the Wiki    /" autocomplete="off">
+<output aria-live="polite"></output>
+<details open><summary>Browse chapters</summary>
+<section><h2>First steps</h2>
+<a href="index.html" data-page="index">Start here</a>
+<a href="install.html" data-page="install">Install or upgrade</a>
+<a href="tutorials.html" data-page="tutorials">Four walkthroughs</a>
+<a href="examples.html" data-page="examples">Practice files</a>
+</section>
+<section><h2>Make a screen</h2>
+<a href="convert.html" data-page="convert">Convert a picture</a>
+<a href="controls.html" data-page="controls">Control guide</a>
+<a href="enhance.html" data-page="enhance">Enhance colors</a>
+<a href="workbench.html" data-page="workbench">Draw and use layers</a>
+<a href="edit.html" data-page="edit">Edit cells and colors</a>
+<a href="projects.html" data-page="projects">Projects and recovery</a>
+</section>
+<section><h2>Put it on your BBS</h2>
+<a href="terminal.html" data-page="terminal">Terminal Preview</a>
+<a href="output.html" data-page="output">Export settings</a>
+<a href="batch.html" data-page="batch">Batch jobs</a>
+<a href="bbs.html" data-page="bbs">Legacy artwork</a>
+<a href="boards.html" data-page="boards">Board setup tips</a>
+</section>
+<section><h2>Reference</h2>
+<a href="keys.html" data-page="keys">Keyboard shortcuts</a>
+<a href="faq.html" data-page="faq">Troubleshooting</a>
+<a href="glossary.html" data-page="glossary" aria-current="page">Glossary</a>
+<a href="changes.html" data-page="changes">What’s new</a>
+</section>
+</details>
+</nav>
+<article id="guide">
+<h1>Glossary</h1>
+<p>These are the terms you’ll see while making a BBS display.</p>
+<dl>
+<dt>ANSI, ANS and CLR</dt><dd>ANSI uses character codes plus instructions for colors and cursor movement. .ans is a common filename ending. Original Spitfire uses .clr for color screens.</dd>
+<dt>CP437</dt><dd>The original IBM PC character set. It includes box lines, blocks and shades. Saving those bytes as UTF-8 can scramble old artwork.</dd>
+<dt>Cell, column and row</dt><dd>A cell holds one character with its colors and attributes. An 80 × 25 screen is 80 cells across and 25 down.</dd>
+<dt>FG and BG</dt><dd>Foreground is the ink that draws the character. Background is the paper behind it. Backdrop fills uncovered areas of a converted picture.</dd>
+<dt>Palette</dt><dd>The available colors. ANSI-16 has 16 slots. ANSI-256 can address 256 slots. A small menu may use only a handful in either format.</dd>
+<dt>Blink and iCE</dt><dd>Classic blink flashes the foreground. iCE uses that same flag for brighter background colors. Match the viewing mode to the artwork.</dd>
+<dt>SAUCE</dt><dd>An optional record at the end of an art file. It can tell a viewer the width, title and artist. Older menus often have none.</dd>
+<dt>Dithering</dt><dd>Small patterns of available colors that give the impression of in-between shades.</dd>
+<dt>Wrap and scroll</dt><dd>Wrap moves writing to the next row at the right edge. Scroll moves the top row out of sight when more text arrives at the bottom.</dd>
+<dt>Baud</dt><dd>The speed setting for simulated playback. Lower values let you watch how a screen draws over a slow connection.</dd>
+<dt>Layer, project and export</dt><dd>A layer holds part of your work. An embedded .axp project keeps the pieces editable. An export gives callers the visible result.</dd>
+<dt>Hotkey and token</dt><dd>A hotkey is the letter a caller presses. A token is a field the board fills in, such as a caller name. Verify both on your board.</dd></dl>
+<footer><a href="index.html">Start here</a> · <a href="glossary.html">Glossary</a> · <a href="#guide">Back to top</a></footer>
+</article>
+</main>
+</body>
+</html>

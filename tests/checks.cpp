@@ -1,6 +1,8 @@
 #include "engine.h"
+#include "editor.h"
 #include "quality.h"
 #include <windows.h>
+#include "window_placement.h"
 #include <objbase.h>
 #include <cmath>
 #include <iostream>
@@ -13,6 +15,17 @@ int wmain(int argc,wchar_t** argv){
     CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
     try{
         fs::path root=argv[2];fs::create_directories(root);
+        MONITORINFOEXW left{};
+        wcscpy_s(left.szDevice,L"Left");
+        left.rcWork={-1920,-120,0,920};
+        studio_window::Position saved{L"Left",150,40,1200,760,true};
+        check(studio_window::fit(saved,left) && saved.x==-1770 && saved.y==-80 && saved.maximized);
+        saved={L"Other",10,20,1200,760};
+        check(!studio_window::fit(saved,left));
+        saved={L"Left",1500,-200,1200,1600};
+        check(studio_window::fit(saved,left) && saved.x==-1200 && saved.y==-120 && saved.height==1040);
+        cout<<"PASS secondary display placement and bounds"<<endl;
+        editorTests(root);cout<<"PASS editor tests"<<endl;
         int samples=0,count=0;
         for(auto& entry:fs::directory_iterator(argv[1])){
             auto im=openImage(entry.path());

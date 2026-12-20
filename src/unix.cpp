@@ -1,5 +1,11 @@
 #include "adjustments.h"
+#include "logo.h"
+#include "crop52.h"
 #include "updates.h"
+#include "panel5.h"
+#include "form51.h"
+#include "terminal52.h"
+#include <signal.h>
 #include <gtk/gtk.h>
 #include <cmath>
 #include <algorithm>
@@ -17,6 +23,33 @@ namespace {
 using W=GtkWidget*;
 struct PixFree { void operator()(GdkPixbuf* p)const{g_object_unref(p);} };
 using Pix=unique_ptr<GdkPixbuf,PixFree>;
+Pix studioIcon(int size){
+    Pix icon(gdk_pixbuf_new(GDK_COLORSPACE_RGB,TRUE,8,size,size));
+    auto pixels=gdk_pixbuf_get_pixels(icon.get());
+    for(int y=0;y<size;++y){
+        auto row=pixels+y*gdk_pixbuf_get_rowstride(icon.get());
+        for(int x=0;x<size;++x){
+            auto c=studioLogo[y*16/size][x*16/size];
+            row[4*x]=guchar(c>>16);row[4*x+1]=guchar(c>>8);
+            row[4*x+2]=guchar(c);row[4*x+3]=guchar(c>>24);
+        }
+    }
+    return icon;
+}
+void installStudioIcons(){
+    GList* icons=nullptr;
+    for(int size:{16,20,24,32,40,48,64,96,128,256})
+        icons=g_list_append(icons,studioIcon(size).release());
+    gtk_window_set_default_icon_list(icons);
+    g_list_free_full(icons,g_object_unref);
+}
+void drawStudioIcon(cairo_t* cr,GdkPixbuf* icon,int cx,int cy){
+    int half=gdk_pixbuf_get_width(icon)/2;
+    cairo_save(cr);
+    gdk_cairo_set_source_pixbuf(cr,icon,cx-half,cy-half);
+    cairo_pattern_set_filter(cairo_get_source(cr),CAIRO_FILTER_NEAREST);
+    cairo_paint(cr);cairo_restore(cr);
+}
 Image fromPixbuf(GdkPixbuf* p);
 Image readPicture(const string& path) {
     int w=0,h=0;
@@ -86,10 +119,10 @@ struct Studio {
     W look{},pattern{},typeface{},family{},advancedPanel{};
     UpdateCheck updates;
     bool advanced=false,reveal=false;
-    W controls[Count]{},sidebar{},cropBar{},details{},navTitle{},smartItem{};
+    W controls[Count]{},sidebar{},cropBar{},cropInfo{},details{},navTitle{},smartItem{};
     fs::path prefs;
     bool full=false,space=false,smart=true,resize=false;
-    int panelWidth=300,startWidth=0,handle=0;
+    int panelWidth=300,startWidth=0,handle=0,hoverPart=0;
     double startX=0;
     Box prior{};
     Image src;
@@ -100,6 +133,7 @@ struct Studio {
     fs::path file;
     guint blinkTimer=0;
     bool explicitCrop=false,blinkOff=false,smoothView=false;
+    bool richHint51=false;
     bool syncing=false,grid=false,dragging=false,cropping=false,moving=false;
     int mode=Ansi,grab=-1;
     double zoom=0,panx=0,pany=0,left=0,top=0,scale=1,split=.5,sx=0,sy=0;
@@ -107,7 +141,13 @@ struct Studio {
     Box crop{};
     guint pending=0;
     int& value(int i){return opt.*adjustments[i].member;}
-    void message(const string& text){gtk_label_set_text(GTK_LABEL(status),text.c_str());}
+    void message(const string& text){normalStatus=text;showStatus51();}
+    void cropLabel(){
+        if(!cropping)return;
+        string label=crop.w?to_string(crop.w)+" × "+to_string(crop.h)+" px    Drag inside to move. Resize from any edge or corner.":
+            "Drag to crop, resize an edge or export the full picture.";
+        gtk_label_set_text(GTK_LABEL(cropInfo),label.c_str());
+    }
     void repaint(){gtk_widget_queue_draw(canvas);gtk_widget_queue_draw(nav);}
     void remember(){if(past.size()>=60)past.erase(past.begin());past.push_back(opt);future.clear();}
     Options selection() const {
@@ -118,12 +158,22 @@ struct Studio {
         return o;
     }
     void state(){
+        gtk_widget_queue_draw(rail51);gtk_widget_queue_draw(palette51);
+        gtk_widget_set_visible(strip51,!editing4);
+        gtk_widget_set_visible(rail51,editing4&&!keys51.hidden);
+        gtk_widget_set_visible(palette51,editing4&&!keys51.hidden);
+        gtk_widget_set_size_request(palette51,-1,keys51.strip?62:34);
+        if(editing4)gtk_widget_set_visible(sidebar,!keys51.hidden);
+        caption4();gtk_widget_set_visible(tabs4,pages.size()>1);
+        gtk_widget_set_visible(normal4,!editing4);gtk_widget_set_visible(edPanel,editing4);
+        active(editButton,editing4);active(convertButton,!editing4);
+        gtk_widget_queue_draw(tabs4);gtk_widget_queue_draw(edPanel);
         for(int c=Original;c<=ColorsView;++c)active(controls[c],mode==c&&!cropping);
         active(controls[Small],!opt.rich);active(controls[Rich],opt.rich);
         active(controls[Grid],grid);active(controls[Full],full);
         active(controls[Crop],cropping);active(controls[Hand],!cropping);
         active(controls[FitView],!zoom);
-        gtk_widget_set_visible(cropBar,cropping);
+        gtk_widget_set_visible(cropBar,cropping);cropLabel();
         gtk_label_set_text(GTK_LABEL(navTitle),cropping?"Live crop preview":"Navigator");
         gtk_button_set_label(GTK_BUTTON(controls[Export]),output.format==CurrentANSI?(opt.rich?"Export ANSI-256":"Export ANSI-16"):exportLabels[output.format]);
         for(int c:{Export,Both})gtk_widget_set_sensitive(controls[c],frame.w&&(!cropping||!crop.w)&&!pending);
@@ -139,16 +189,16 @@ struct Studio {
                 comparison(frame,src,opt,mode==ColorsView,draft);
             auto info="Source "+to_string(src.w)+" × "+to_string(src.h)+"     |     "+
                 to_string(frame.w)+" × "+to_string(frame.h)+" cells     |     "+
-                (opt.rich?"ANSI-256":"ANSI-16")+"     |     "+(draft?"Draft":output.format==CurrentANSI&&output.profile==0?to_string(encode(frame).size())+" B":string(profileTitles[output.profile]));
+                usage51(frame,opt.rich)+(frame.hidden.w?(freeze5?"  |  Blink paused":"  |  Blink"):"")+"     |     "+(draft?"Draft":output.format==CurrentANSI&&output.profile==0?to_string(encode(frame).size())+" B":string(profileTitles[output.profile]));
             gtk_label_set_text(GTK_LABEL(details),info.c_str());
-            message(cropping?"Drag to select, move inside or resize a corner. Enter applies. Esc cancels.":draft?"Preview":"Ready");
+            if(opt.layers&&!draft&&!cropping&&!layerNotice(src,opt).empty())message(layerNotice(src,opt));else if(richHint51&&!draft){message(richTip);richHint51=false;}else message(cropping?"Drag to select, move inside or resize an edge or corner. Enter applies. Esc cancels.":draft?"Preview":"Ready");
         }catch(exception& e){frame={};gtk_label_set_text(GTK_LABEL(details),"");message(e.what());}
         if(blinkTimer){g_source_remove(blinkTimer);blinkTimer=0;}
         blinkOff=false;
         if(frame.hidden.w)blinkTimer=g_timeout_add(blinkPhaseMs,[](gpointer data)->gboolean{
             auto& app=*static_cast<Studio*>(data);
             if(!app.cropping&&app.mode!=Original){
-                app.blinkOff=!app.blinkOff;gtk_widget_queue_draw(app.canvas);
+                app.blinkOff=!app.freeze5&&!app.blinkOff;gtk_widget_queue_draw(app.canvas);
             }
             return G_SOURCE_CONTINUE;
         },this);
@@ -193,25 +243,40 @@ struct Studio {
         gtk_combo_box_set_active(GTK_COMBO_BOX(family),opt.custom);
         gtk_widget_set_visible(gtk_widget_get_parent(family),opt.style==CustomBlock);
         gtk_widget_set_visible(advancedPanel,advanced);
+        gtk_button_set_label(GTK_BUTTON(controls[Advanced]),advanced?"−   Advanced":"+   Advanced");
+        active(controls[Advanced],advanced);
         gtk_combo_box_set_active(GTK_COMBO_BOX(paper),opt.paper==0?0:opt.paper==0xffffff?2:1);
         syncing=false;
     }
+    #include "pages.inc"
+    #include "workbench.inc"
+    #include "control51.inc"
+    #include "editor.inc"
+    #include "batch.inc"
+    #include "native5.inc"
+    #include "desk5.inc"
+    #include "gtkpaint.inc"
     void load(Image image,const fs::path& path){
-        if(!image.original){
-            output.title.clear();output.author.clear();output.group.clear();
-            opt.ice=output.format==IceANSI||output.format==RawBIN;
-        }
-        file=path;src=std::move(image);flatten();
-        past.clear();future.clear();opt.crop={};opt.fit=Contain;
-        mode=Ansi;zoom=panx=pany=0;crop={};explicitCrop=false;cropping=!src.original;dragging=space=false;split=.5;
-        gtk_window_set_title(GTK_WINDOW(win),("ANSI-X Studio   —   "+(file.empty()?"Clipboard":file.filename().string())+"     /     Preview 3.1").c_str());
-        sync();render();
+        Page4 d;d.path=path;d.image=make_shared<Image>(move(image));
+        if(d.image->original)useGrid(d.opts,*d.image);
+        add4(move(d));
     }
     #include "gtkdelivery.inc"
     static constexpr int widths[]={80,79,80,80,80,132,160}, heights[]={0,0,24,25,50,0,0};
     static int index(W w){return GPOINTER_TO_INT(g_object_get_data(G_OBJECT(w),"index"));}
     static void tag(W w,int n){g_object_set_data(G_OBJECT(w),"index",GINT_TO_POINTER(n));}
     void command(int c){
+        if(c==Side&&editing4){
+            keys51.hidden=!keys51.hidden;saveKeys51();
+#ifdef _WIN32
+            side=!keys51.hidden;
+#endif
+            refresh4();paint4();return;
+        }
+        if(c>=300){extra4(c);return;}
+        if(editing4&&(c==Crop||c==Original||c==Split||c==PairView||c==ColorsView||c==Hand))gtk_widget_show(sidebar);
+        if(editing4&&(c==Crop||c==Original||c==Split||c==PairView||c==ColorsView||c==Hand))switch4(false);
+        if(c==Undo||c==Redo)brush.stop();
         if(c==BlockyView||c==SmoothView){
             if(gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(controls[c]))){
                 smoothView=c==SmoothView;repaint();
@@ -248,8 +313,9 @@ struct Studio {
         }
         if(c==Help||c==About){
             auto dlg=gtk_message_dialog_new(GTK_WINDOW(win),GTK_DIALOG_MODAL,GTK_MESSAGE_INFO,GTK_BUTTONS_CLOSE,
-                "%s",c==Help?"Keyboard shortcuts":"ANSI-X Studio   /   Preview 3.1");
+                "%s",c==Help?"Keyboard shortcuts":"ANSI-X Studio   /   Preview 5.2");
             gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(dlg),"%s",c==Help?
+                "F1   Help here     Help > Control guide   Conversion settings\nCtrl+N   New artwork     Ctrl+F   Find text     Ctrl+Shift+V   Paste text\nCtrl+D   Compare Formats     Ctrl+M   Enhance     Ctrl+T   Terminal Preview\nCtrl+J   Keyboard profiles     Ctrl+F1   Edit help     Ctrl+K   Next F-key set\nCtrl+S   Save     Ctrl+Tab   Next tab     Ctrl+W   Close tab\nEdit cells: Ctrl+C copies, Ctrl+V previews paste.\nArrows move, Enter applies and Esc cancels.\n"
                 "Choose a preset, then fine-tune it under Advanced.\nView compares the source or color modes.\nCtrl+O   Open     Ctrl+V   Paste     Ctrl+Q   Exit\n"
                 "C   Crop     Enter   Apply     Esc   Cancel     H   Hand\n"
                 "Space   Hold for original     Ctrl+G   Grid\n"
@@ -288,9 +354,15 @@ struct Studio {
         if(c==Undo||c==Redo){
             if(cropping){applyCrop(false);return;}
             auto &from=c==Undo?past:future,&to=c==Undo?future:past;
-            if(!from.empty()){to.push_back(opt);opt=from.back();flatten();from.pop_back();sync();refresh();}
+            if(!from.empty()){to.push_back(opt);opt=from.back();
+                if(opt.ice&&output.format!=RawBIN)output.format=IceANSI;
+                if(!opt.ice&&(output.format==IceANSI||output.format==RawBIN))output.format=CurrentANSI;
+                flatten();from.pop_back();sync();refresh();}
         }
-        if(c==Small||c==Rich)gtk_combo_box_set_active(GTK_COMBO_BOX(format),c==Rich);
+        if(c==Small||c==Rich){
+            gtk_combo_box_set_active(GTK_COMBO_BOX(format),c==Rich);
+            if(c==Rich&&src.original&&!enhanced5(opt))message(richTip);
+        }
         if(c>=Original&&c<=ColorsView){
             if(cropping)applyCrop(c!=Original&&crop.w>0&&crop.h>0);
             int prior=mode;mode=c;zoom=panx=pany=0;
@@ -303,7 +375,7 @@ struct Studio {
         state();repaint();
     }
     W button(W parent,const char* title,int id){
-        auto w=controls[id]=pack(parent,gtk_button_new_with_label(title));tag(w,id);
+        auto w=controls[id]=pack(parent,gtk_button_new_with_label(title));tag(w,id);tip51(w,hintFor51(id));
         gtk_widget_set_focus_on_click(w,FALSE);
         connectSignal(w,"clicked",G_CALLBACK(+[](W w,Studio* st){
             gtk_widget_grab_focus(st->canvas);st->command(index(w));
@@ -363,7 +435,7 @@ struct Studio {
         gtk_entry_set_alignment(GTK_ENTRY(number),.5);
         for(W item:{name,number,slider}){
             tag(item,i);gtk_widget_add_events(item,GDK_SCROLL_MASK|GDK_SMOOTH_SCROLL_MASK);
-            gtk_widget_set_tooltip_text(item,"Arrows / wheel  ±1     Shift + arrows  ±10\nClick number to type. Double-click slider to reset.");
+            tip51(item,sliderHint(i));
             connectSignal(item,"scroll-event",G_CALLBACK(wheelSlider),this);
         }
         for(W item:{slider,name})connectSignal(item,"button-press-event",G_CALLBACK(pressSlider),this);
@@ -396,7 +468,7 @@ struct Studio {
         st->remember();auto& o=st->opt;
         if(w==st->format){
             if(st->output.format==IceANSI||st->output.format==RawBIN)st->output.format=CurrentANSI;
-            o.rich=sel;o.ice=false;
+            o.rich=sel;o.ice=false;st->richHint51=sel&&st->src.original&&!enhanced5(o);
         }
         if(w==st->framing){o.fit=Fit(sel);o.crop={};st->cropping=false;}
         if(w==st->blocks){o.style=sel;gtk_widget_set_visible(gtk_widget_get_parent(st->family),sel==CustomBlock);}
@@ -418,11 +490,27 @@ struct Studio {
         for(auto name:labels)gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(cb),name);
         return cb;
     }
+    // GTK themes may deliver crossing and focus events to the combo's
+    // own button. Give it the same hint as the outer widget.
+    static void comboTip52(W child,gpointer user){
+        auto st=static_cast<Studio*>(user);
+        if(GTK_IS_BUTTON(child)){
+            auto combo=gtk_widget_get_ancestor(child,GTK_TYPE_COMBO_BOX);
+            if(!combo)return;
+            auto text=gtk_widget_get_tooltip_text(combo);
+            if(text)st->tip51(child,text);
+            g_free(text);
+        }else if(GTK_IS_CONTAINER(child)){
+            gtk_container_forall(GTK_CONTAINER(child),comboTip52,user);
+        }
+    }
     W combo(W parent,const char* title,initializer_list<const char*> labels){
         auto row=pack(parent,box());margin(row);
         auto label=pack(row,gtk_label_new(title));gtk_widget_set_size_request(label,77,-1);
         gtk_label_set_xalign(GTK_LABEL(label),0);
         auto cb=pack(row,gtk_combo_box_text_new(),true);
+        tip51(cb,conversionHint(title));tip51(label,conversionHint(title));
+        gtk_container_forall(GTK_CONTAINER(cb),comboTip52,this);
         for(auto name:labels)gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(cb),name);
         // Wheel travel in the inspector belongs to the panel unless a
         // precision slider is under the pointer. Never cycle a closed list.
@@ -470,8 +558,8 @@ struct Studio {
         if(!cropping&&(mode==PairView||mode==ColorsView)){
             cyan(cr);cairo_set_font_size(cr,13);
             double part=(width-gutter)*.25;
-            text(cr,gutter+part,16,mode==PairView?"Original":"ANSI-16");
-            text(cr,gutter+3*part,16,mode==ColorsView||opt.rich?"ANSI-256":"ANSI-16");
+            text(cr,gutter+part,16,mode==PairView?"Original":usage51(frame,false));
+            text(cr,gutter+3*part,16,usage51(frame,mode==ColorsView||opt.rich));
             return;
         }
         cairo_set_font_size(cr,10);
@@ -494,7 +582,13 @@ struct Studio {
         const bool small=w==nav;
         cairo_set_source_rgb(cr,.066,.075,.09);cairo_paint(cr);
         if(!src.w){
-            cairo_set_source_rgb(cr,.34,.4,.46);cairo_set_font_size(cr,small?13:30);
+            if(!small&&height>=264){
+                static const Pix splash=studioIcon(96);
+                drawStudioIcon(cr,splash.get(),width/2,height/2-79);
+            }
+            if(small)cairo_set_source_rgb(cr,.34,.4,.46);
+            else cairo_set_source_rgb(cr,.945,.957,.969);
+            cairo_set_font_size(cr,small?13:30);
             text(cr,width*.5,height*.5,"ANSI-X Studio");
             if(!small){cairo_set_font_size(cr,14);text(cr,width*.5,height*.5+36,"Drop an image here, click to open, or press Ctrl+V");}
             return;
@@ -522,9 +616,13 @@ struct Studio {
                 rect(cr,x,t,l-x,bottom-t);rect(cr,r,t,x+dx-r,bottom-t);
                 cyan(cr);cairo_set_line_width(cr,small?1:2);
                 cairo_rectangle(cr,l,t,r-l,bottom-t);cairo_stroke(cr);
-                if(cropping&&!small)for(double u:{l,r})for(double v:{t,bottom}){
-                    cairo_set_source_rgb(cr,0,0,0);rect(cr,u-6,v-6,12,12);cyan(cr);rect(cr,u-5,v-5,10,10);
-                }
+                if(cropping&&!small)crop52::handles(l,t,r,bottom,[&](int part,double u,double v){
+                    bool active=(dragging?handle:hoverPart)==part;
+                    int h=active?7:5;
+                    cairo_set_source_rgb(cr,0,0,0);rect(cr,u-h-1,v-h-1,h*2+2,h*2+2);
+                    if(active)cairo_set_source_rgb(cr,1,1,1);else cyan(cr);
+                    rect(cr,u-h,v-h,h*2,h*2);
+                });
             }
         }
         if(!orig&&!small&&(mode==Split||space)&&!pending){
@@ -553,6 +651,7 @@ struct Studio {
             cairo_stroke(cr);
         }
         cairo_restore(cr);
+        if(!small&&!orig&&editing4){auto s=surface4(cr);drawOverlay4(s,x,y,dx,dy);}
         if(!small)rulers(cr,width,height,x,y,dx,dy);
     }
     void applyCrop(bool yes){
@@ -568,7 +667,31 @@ struct Studio {
         auto k=gdk_keyval_to_lower(e->keyval);
         bool ctrl=e->state&GDK_CONTROL_MASK;
         if(ctrl&&k==GDK_KEY_q){st->command(Quit);return TRUE;}
-        if(focus&&GTK_IS_ENTRY(focus))return FALSE;
+        if(focus&&GTK_IS_ENTRY(focus)){
+            if(k==GDK_KEY_F1){st->wiki5("controls");return TRUE;}
+            return FALSE;
+        }
+        if(k==GDK_KEY_F6&&(!st->editing4||!st->keys51.profile||ctrl)){
+            gtk_widget_child_focus(st->win,GTK_DIR_TAB_FORWARD);return TRUE;
+        }
+        if(k>=GDK_KEY_F1&&k<=GDK_KEY_F10&&st->fn51(k-GDK_KEY_F1+1,ctrl))return TRUE;
+        if((e->state&GDK_MOD1_MASK)&&st->alt51(gdk_keyval_to_upper(k)))return TRUE;
+        if(ctrl&&k==GDK_KEY_v&&(e->state&GDK_SHIFT_MASK)){st->extra4(PasteText51);return TRUE;}
+        if(st->editing4&&k==GDK_KEY_Insert){st->typeStyle.insert=!st->typeStyle.insert;st->paint4();return TRUE;}
+        if(st->editing4&&ctrl&&(k==GDK_KEY_Left||k==GDK_KEY_Right)){
+            bool bg=e->state&GDK_SHIFT_MASK;auto& ink=bg?st->brush.ink.bg:st->brush.ink.fg;
+            int limit=st->opt.rich?256:bg&&!st->opt.ice?8:16;
+            ink=uint8_t((ink+limit+(k==GDK_KEY_Left?-1:1))%limit);st->paint4();return TRUE;
+        }
+        if(ctrl&&!(k==GDK_KEY_s&&(e->state&GDK_SHIFT_MASK))&&st->control4(k==GDK_KEY_Tab?9:gdk_keyval_to_upper(k)))return TRUE;
+        if(!ctrl&&st->editing4&&focus&&GTK_IS_BUTTON(focus)&&(k==GDK_KEY_Return||k==GDK_KEY_space)){
+            gtk_button_clicked(GTK_BUTTON(focus));return TRUE;
+        }
+        if(!ctrl&&st->editing4){
+            int a=k==GDK_KEY_Left?-1:k==GDK_KEY_Right?-2:k==GDK_KEY_Up?-3:k==GDK_KEY_Down?-4:
+                  k==GDK_KEY_Delete?-5:k==GDK_KEY_Return?13:k==GDK_KEY_BackSpace?8:k==GDK_KEY_Escape?27:int(gdk_keyval_to_unicode(e->keyval));
+            if(a&&st->editorKey4(a,(e->state&GDK_SHIFT_MASK)!=0))return TRUE;
+        }
         if(ctrl){
             switch(k){
                 case GDK_KEY_s:if(e->state&GDK_SHIFT_MASK){st->command(OutputMenu);return TRUE;}break;
@@ -599,20 +722,24 @@ struct Studio {
     #include "workspace.inc"
     void setup(){
         win=gtk_window_new(GTK_WINDOW_TOPLEVEL);
-        gtk_window_set_title(GTK_WINDOW(win),"ANSI-X Studio    /    Public Preview 3.1");
+        gtk_window_set_title(GTK_WINDOW(win),"ANSI-X Studio    /    Public Preview 5.2");
         gtk_window_set_default_size(GTK_WINDOW(win),1240,810);gtk_window_set_decorated(GTK_WINDOW(win),TRUE);
         theme();
         auto root=box(true,0);gtk_container_add(GTK_CONTAINER(win),root);
-        menus(root);
+        menus(root);widgets4(root);
         auto area=pack(root,box(false,0),true);tools(area);
-        canvas=pack(area,gtk_drawing_area_new(),true);
+        rail51=stripWidget51(area,true);
+        auto center=pack(area,box(true,0),true);
+        canvas=pack(center,gtk_drawing_area_new(),true);
+        palette51=stripWidget51(center,false);
         gtk_widget_set_size_request(canvas,240,240);gtk_widget_set_can_focus(canvas,TRUE);
         sidebar=pack(area,box(false,0));gtk_widget_set_size_request(sidebar,panelWidth,-1);
         resizeGrip();
         auto right=pack(sidebar,box(true,0),true);
         auto scroll=pack(right,gtk_scrolled_window_new(nullptr,nullptr),true);
         gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll),GTK_POLICY_NEVER,GTK_POLICY_AUTOMATIC);
-        panel=box(true,6);cls(panel,"panel");gtk_container_add(GTK_CONTAINER(scroll),panel);
+        auto holder=box(true,0);gtk_container_add(GTK_CONTAINER(scroll),holder);cls(holder,"panel");
+        panel=normal4=pack(holder,box(true,6));cls(panel,"panel");editorWidget4(holder);
         auto heading=[&](const char* t){auto v=pack(panel,gtk_label_new(t));cls(v,"heading");gtk_label_set_xalign(GTK_LABEL(v),0);return v;};
         navTitle=heading("Navigator");
         nav=pack(panel,gtk_drawing_area_new());margin(nav);gtk_widget_set_size_request(nav,-1,112);
@@ -621,7 +748,8 @@ struct Studio {
         sizeMenu=combo(panel,"Size",{"80 × Auto","79 × Auto","80 × 24","80 × 25","80 × 50","132 × Auto","160 × Auto","Custom"});
         custom=pack(panel,box());margin(custom);cw=pack(custom,gtk_spin_button_new_with_range(1,320,1),true);
         rh=pack(custom,gtk_spin_button_new_with_range(0,1000,1),true);
-        gtk_widget_set_tooltip_text(rh,"Rows (0 for Auto)");
+        tip51(cw,"Width in characters, from 1 to 320.");
+        tip51(rh,"Rows from 1 to 1000. Use 0 for Auto. Limit 100,000 cells.");
         for(auto w:{cw,rh})connectSignal(w,"value-changed",G_CALLBACK(change),this);
         framing=combo(panel,"Framing",{"Fit","Fill","Stretch","Manual crop"});
         look=choices(panel,"Preset",presetNames);
@@ -661,9 +789,10 @@ struct Studio {
         connectSignal(nav,"button-press-event",G_CALLBACK(+[](W,GdkEventButton*,Studio* st)->gboolean{
             st->command(Original);return TRUE;
         }),this);
+        connectSignal(win,"delete-event",G_CALLBACK(+[](W,GdkEvent*,Studio* st)->gboolean{return !st->exit4();}),this);
         connectSignal(win,"destroy",G_CALLBACK(+[](W,Studio* st){
             if(!st->prefs.empty()){
-                try{storeFile(st->prefs,to_string(st->panelWidth)+" "+to_string(st->opt.rich)+" "+to_string(st->smart)+"\n",true);}
+                try{storeFile(st->prefs,to_string(st->panelWidth)+" "+to_string(st->src.original?st->photo.rich:st->opt.rich)+" "+to_string(st->smart)+"\n",true);}
                 catch(exception&){cerr<<"Could not save studio preferences.\n";}
             }
             if(st->blinkTimer)g_source_remove(st->blinkTimer);
@@ -689,8 +818,8 @@ struct Studio {
         gtk_drag_dest_add_uri_targets(canvas);
         connectSignal(canvas,"drag-data-received",G_CALLBACK(+[](W,GdkDragContext*,gint,gint,GtkSelectionData* data,guint,guint,Studio* s){
             auto uris=gtk_selection_data_get_uris(data);
-            if(uris&&uris[0]){
-                auto f=g_filename_from_uri(uris[0],nullptr,nullptr);
+            for(int n=0;uris&&uris[n]&&s->pages.size()<32;n++){
+                auto f=g_filename_from_uri(uris[n],nullptr,nullptr);
                 if(f){s->openFile(f);g_free(f);}
             }
             g_strfreev(uris);
@@ -706,9 +835,11 @@ struct Studio {
             gtk_widget_grab_focus(w);
             if(!st->src.w){st->choose(false);return TRUE;}
             if(e->button!=1&&e->button!=2)return FALSE;
+            if(e->button==1&&st->pointer4(e->x,e->y,true))return TRUE;
             st->begin(e->x,e->y,e->button==2);return TRUE;
         }),this);
         connectSignal(canvas,"button-release-event",G_CALLBACK(+[](W,GdkEventButton* e,Studio* st)->gboolean{
+            if(st->up4())return TRUE;
             if(st->dragging)st->motion(e->x,e->y);
             st->dragging=false;
             if(st->cropping)st->render();
@@ -728,11 +859,10 @@ struct Studio {
                y>=top-12&&y<=top+frame.bitmap.h*scale+12;
     }
     int hit(double x,double y)const{
-        if(!crop.w||!crop.h)return 0;
-        double l=left+crop.x*scale,r=l+crop.w*scale,t=top+crop.y*scale,b=t+crop.h*scale;
-        if(min(abs(x-l),abs(x-r))<=10&&min(abs(y-t),abs(y-b))<=10)
-            return (x<(l+r)/2?1:2)|(y<(t+b)/2?4:8);
-        return x>l&&x<r&&y>t&&y<b?16:0;
+        if(!cropping||!src.w)return 0;
+        auto box=crop.w?crop:Box{0,0,src.w,src.h};
+        double l=left+box.x*scale,t=top+box.y*scale;
+        return crop52::hit(x,y,l,t,l+box.w*scale,t+box.h*scale,9,crop.w!=0);
     }
     void begin(double x,double y,bool middle=false){
         sx=x;sy=y;dragging=true;prior=crop;
@@ -740,9 +870,12 @@ struct Studio {
         moving=middle||!divider(x,y);
     }
     bool motion(double x,double y){
+        if(pointer4(x,y,false))return true;
         if(!dragging){
+            if(editing4){cursor(canvas,"crosshair");return false;}
             int edge=hit(x,y);
-            cursor(canvas,!src.w?"pointer":cropping?(edge==16?"move":!edge?"crosshair":edge==5||edge==10?"nwse-resize":"nesw-resize"):
+            if(hoverPart!=edge){hoverPart=edge;repaint();}
+            cursor(canvas,!src.w?"pointer":cropping?(edge==16?"move":!edge?"crosshair":edge<=2?"ew-resize":edge==4||edge==8?"ns-resize":edge==5||edge==10?"nwse-resize":"nesw-resize"):
                 divider(x,y)?"col-resize":"grab");
             return false;
         }
@@ -752,11 +885,13 @@ struct Studio {
             if(handle==16){
                 crop.x=clamp(prior.x+int(round((x-sx)/scale)),0,src.w-prior.w);
                 crop.y=clamp(prior.y+int(round((y-sy)/scale)),0,src.h-prior.h);
+            }else if(handle){
+                crop=crop52::resize(prior,handle,int(round((x-sx)/scale)),int(round((y-sy)/scale)),src.w,src.h);
             }else{
-                int a=handle?prior.x+((handle&1)?prior.w:0):tx(sx);
-                int b=handle?prior.y+((handle&4)?prior.h:0):ty(sy);
+                int a=tx(sx),b=ty(sy);
                 if(a!=tx(x)&&b!=ty(y))crop={min(a,tx(x)),min(b,ty(y)),abs(tx(x)-a),abs(ty(y)-b)};
             }
+            cropLabel();
             if(crop.w&&!explicitCrop){explicitCrop=true;sync();}
             refresh();
         }else if(!moving&&frame.w)split=clamp((x-left)/(scale*frame.bitmap.w),.01,.99);
@@ -772,6 +907,7 @@ struct Studio {
 int main(int argc,char** argv){
     g_set_application_name("ANSI-X Studio");
     if(!gtk_init_check(&argc,&argv)){cerr<<"ANSI-X Studio requires a graphical session.\n";return 1;}
+    installStudioIcons();
     Studio studio;
 #ifndef AX_GUI_TEST
     if(auto path=g_find_program_in_path(argv[0])){
@@ -786,6 +922,9 @@ int main(int argc,char** argv){
 #ifdef AX_GUI_TEST
     if(argc>=3&&!strcmp(argv[1],"--test"))return testStudio(studio,argc,argv);
 #endif
-    if(argc>1)studio.openFile(fs::absolute(argv[1]));
+    studio.recoveryRoot=studio.prefs.parent_path()/"recovery";studio.settings5();
+    studio.reopen4();
+    g_timeout_add(300000,[](gpointer p)->gboolean{static_cast<Studio*>(p)->recoverNow4();return G_SOURCE_CONTINUE;},&studio);
+    for(int i=1;i<argc;i++)studio.openFile(fs::absolute(argv[i]));
     gtk_main();return 0;
 }

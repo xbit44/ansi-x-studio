@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FAQ and troubleshooting · ANSI-X Studio</title>
+<link rel="stylesheet" href="studio.css">
+<script defer src="topics.js"></script>
+<script defer src="search.js"></script>
+</head>
+<body>
+<a class="skip" href="#guide">Skip to article</a>
+<header><a href="index.html">ANSI-X Studio</a><span>Offline Wiki</span><small>Preview 5.2</small></header>
+<main>
+<nav aria-label="Wiki chapters">
+<input type="search" aria-label="Search Wiki" placeholder="Search the Wiki    /" autocomplete="off">
+<output aria-live="polite"></output>
+<details open><summary>Browse chapters</summary>
+<section><h2>First steps</h2>
+<a href="index.html" data-page="index">Start here</a>
+<a href="install.html" data-page="install">Install or upgrade</a>
+<a href="tutorials.html" data-page="tutorials">Four walkthroughs</a>
+<a href="examples.html" data-page="examples">Practice files</a>
+</section>
+<section><h2>Make a screen</h2>
+<a href="convert.html" data-page="convert">Convert a picture</a>
+<a href="controls.html" data-page="controls">Control guide</a>
+<a href="enhance.html" data-page="enhance">Enhance colors</a>
+<a href="workbench.html" data-page="workbench">Draw and use layers</a>
+<a href="edit.html" data-page="edit">Edit cells and colors</a>
+<a href="projects.html" data-page="projects">Projects and recovery</a>
+</section>
+<section><h2>Put it on your BBS</h2>
+<a href="terminal.html" data-page="terminal">Terminal Preview</a>
+<a href="output.html" data-page="output">Export settings</a>
+<a href="batch.html" data-page="batch">Batch jobs</a>
+<a href="bbs.html" data-page="bbs">Legacy artwork</a>
+<a href="boards.html" data-page="boards">Board setup tips</a>
+</section>
+<section><h2>Reference</h2>
+<a href="keys.html" data-page="keys">Keyboard shortcuts</a>
+<a href="faq.html" data-page="faq" aria-current="page">Troubleshooting</a>
+<a href="glossary.html" data-page="glossary">Glossary</a>
+<a href="changes.html" data-page="changes">What’s new</a>
+</section>
+</details>
+</nav>
+<article id="guide">
+<h1>FAQ and troubleshooting</h1>
+<h2>Why does Backdrop seem to do nothing?</h2>
+<p>Black, Gray and White show through transparent pixels and fill empty margins. A solid picture covering the canvas can look identical in all three. <a href="controls.html#backdrop">Try the Nightwave test</a>.</p>
+<h2>My next picture looks squeezed. Do I need to restart?</h2>
+<p>Check the right panel for a fixed height like 80 × 22. Choose 80 × Auto and Framing &gt; Fit. The Fit button on top only adjusts the zoom. Press C to draw a fresh crop, adjust an edge or corner and press Enter.</p>
+<h2>How can I get exactly −3 or +3?</h2>
+<p>Click the number beside the slider and type the value. Press Enter, or Esc to cancel. Use arrow keys for a single step. See the <a href="controls.html#sliders">slider guide</a>.</p>
+<h2>Can I enlarge Enhance?</h2>
+<p>Drag a window corner or maximize it. The wheel zooms the artwork inside. Fit brings it back. Drag the cyan handle in Split to compare.</p>
+<h2>Why does Studio open on the wrong monitor?</h2>
+<p>On Windows, move the main window to the intended screen and close normally. Make sure Studio can write ANSI-X.ini. On Linux and FreeBSD check your desktop’s window placement rules.</p>
+<h2>Where did the right panel go?</h2>
+<p>Press Tab in the main window or choose View &gt; Reset Workspace. Press F11 to leave full screen. Ctrl+Q exits Studio even without window decorations.</p>
+<h2>Why did F1 draw a corner?</h2>
+<p>In Edit, Classic ANSI and Custom use F1–F10 for drawing. Undo with Ctrl+Z and use Ctrl+F1 for help. Press Ctrl+J to switch back to Studio.</p>
+<h2>My .CLR opens at the wrong width or the colors flash</h2>
+<p>Open the original .CLR directly. If SAUCE is missing, try 80 columns. Reopen with Classic ANSI for blinking foregrounds or iCE for bright backgrounds. <a href="boards.html#spitfire">Check Spitfire settings</a>.</p>
+<h2>Why does my first line disappear?</h2>
+<p>Press Ctrl+T, enable Prompt and check the row counter. An 80 × 25 picture plus a prompt can scroll one row. <a href="tutorials.html">Try the worked example</a>.</p>
+<h2>Why does my picture look blocky?</h2>
+<p>Check Size first. A tall subject squeezed into 22 rows has little detail. Try 80 × Auto and crop tightly. Use Compare Formats before choosing an export.</p>
+<h2>Why is my menu unchanged?</h2>
+<p>Choosing ANSI-256 alone preserves the look. Open Enhance and try Neon or Metallic. Check Strength, selection, masks and whether a later effect replaces the earlier one.</p>
+<h2>Why is blink missing?</h2>
+<p>Check whether the source is iCE. Resume blink if paused. A PNG captures a still frame. Some terminal profiles disable classic blink.</p>
+<h2>What if the program cannot open a file?</h2>
+<p>Check the source dimensions, static format and original width. On Linux and FreeBSD check the GTK image loaders. On Windows try a static PNG of up to 48 megapixels. Unsupported escape sequences, truecolor ANSI and animated displays need another workflow.</p>
+<h2>Why did Save stop?</h2>
+<p>Extract the complete archive into a writable directory. Verify free space and the backup path. Use Save As in a separate directory for links or locked files. Keep the original until you have reopened and checked the copy.</p>
+<h2>What if help or updates fail?</h2>
+<p>Open docs/wiki/index.html from the extracted folder in a browser with local scripts enabled for search. All chapters are also normal links. The separate manual update check requires internet access and curl on Unix.</p>
+<footer><a href="index.html">Start here</a> · <a href="glossary.html">Glossary</a> · <a href="#guide">Back to top</a></footer>
+</article>
+</main>
+</body>
+</html>

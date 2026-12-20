@@ -14,7 +14,7 @@
         .ax .heading {background:#272b31;padding:7px 14px;color:white;}
         .ax .badge {padding-right:14px;font-size:11px;color:#adbed4;font-weight:bold;}
         .ax button,.ax entry,.ax spinbutton {background:#202328;color:white;border:1px solid #495361;border-radius:0;
-            min-height:30px;min-width:0;padding:0 13px;transition:none;}
+            min-height:30px;min-width:0;padding:0 8px;transition:none;}
         .ax .icon {padding:0;min-width:34px;border-color:transparent;background:transparent;}
         .ax .strip .icon {min-width:42px;min-height:38px;}
         .ax .panel button,.ax entry,.ax spinbutton {background:#111419;padding:0 5px;}
@@ -43,6 +43,11 @@
     }
     static gboolean iconDraw(W w,cairo_t* cr,Studio*){
         int id=index(w);
+        if(id==About){
+            static const Pix mark=studioIcon(36);
+            drawStudioIcon(cr,mark.get(),gtk_widget_get_allocated_width(w)/2,gtk_widget_get_allocated_height(w)/2);
+            return TRUE;
+        }
         cairo_translate(cr,gtk_widget_get_allocated_width(w)*.5,gtk_widget_get_allocated_height(w)*.5);
         cairo_set_line_width(cr,1.25);cairo_set_line_join(cr,CAIRO_LINE_JOIN_ROUND);
         cairo_set_source_rgb(cr,.93,.97,1);
@@ -65,17 +70,12 @@
             if(id==Redo)cairo_scale(cr,-1,1);
             line(-6,-9,-6,-4);line(-6,-4,-1,-4);cairo_move_to(cr,-6,-4);
             cairo_curve_to(cr,1,-13,12,-6,4,2);cairo_line_to(cr,-3,9);
-        }else{
-            for(int i=-5;i<=5;++i){
-                cairo_set_source_rgb(cr,.7+.05*i,.45-.075*i,1);rect(cr,i*2-3,i*2-2,6,4);
-                cyan(cr);rect(cr,2-i*2-3,i*2-2,6,4);
-            }
         }
         cairo_stroke(cr);return TRUE;
     }
     void icon(W parent,int id,const char* tip){
         auto w=button(parent,"",id);
-        auto surface=gtk_drawing_area_new();tag(surface,id);gtk_widget_set_size_request(surface,28,26);
+        auto surface=gtk_drawing_area_new();tag(surface,id);gtk_widget_set_size_request(surface,id==About?36:28,id==About?36:26);
         gtk_button_set_image(GTK_BUTTON(w),surface);gtk_button_set_always_show_image(GTK_BUTTON(w),TRUE);
         cls(w,"icon");gtk_widget_set_tooltip_text(w,tip);
         connectSignal(surface,"draw",G_CALLBACK(iconDraw),this);
@@ -97,28 +97,34 @@
                 connectSignal(item,"activate",G_CALLBACK(+[](W w,Studio* st){st->command(index(w));}),this);
             }
         };
-        menu("_File",{{Open,"Open image…      Ctrl+O"},{Paste,"Paste image        Ctrl+V"},{OutputMenu,"Export settings…  Ctrl+Shift+S"},{Export,"Export artwork…  Ctrl+E"},
+        menu("_File",{{New51,"New ANSI Artwork...   Ctrl+N"},{Open,"Open image…      Ctrl+O"},{Examples5,"Open Example..."},{Properties5,"Properties"},{AutoEdit5,"Toggle opening artwork in Edit"},{Save4,"Save     Ctrl+S"},{SaveAs4,"Save As..."},{Project4,"Save embedded project..."},{Link4,"Save linked project..."},
+                      {LoadPreset4,"Load preset..."},{SavePreset4,"Save preset..."},{Batch4,"Batch conversion..."},{Recovery4,"Toggle five-minute recovery"},{Close4,"Close tab   Ctrl+W"},{Paste,"Paste image        Ctrl+V"},{OutputMenu,"Export settings…  Ctrl+Shift+S"},{Export,"Export artwork…  Ctrl+E"},
                       {Both,"Export Both…      Ctrl+Shift+E"},{Quit,"Exit                      Ctrl+Q"}});
-        menu("_Edit",{{Undo,"Undo     Ctrl+Z"},{Redo,"Redo     Ctrl+Y"},{Crop,"Crop source     C"},{Reset,"Reset adjustments"},{Smart,"Smart Preview"}});
-        menu("_View",{{Original,"Original"},{Split,"Split"},{Ansi,"ANSI"},{PairView,"Side by side"},{ColorsView,"ANSI-16 vs ANSI-256"},{FitView,"Fit to window    Ctrl+0"},{Actual,"Actual size       Ctrl+1"},
+        menu("_Edit",{{CanvasMenu51,"Canvas..."},{Find51,"Find and replace text... Ctrl+F"},{PasteText51,"Paste text    Ctrl+Shift+V"},{Profile51,"Keyboard profiles..."},{Enhance5,"Enhance Colors..."},{Replace5,"Replace Colors...    Ctrl+H"},{Pause5,"Pause or resume blink"},{Edit4,"Edit cells"},{Copy4,"Copy cells   Ctrl+C"},{Paste4,"Paste cells   Ctrl+V"},{Erase4,"Erase selection   Delete"},{Undo,"Undo     Ctrl+Z"},{Redo,"Redo     Ctrl+Y"},{Crop,"Crop source     C"},{Reset,"Reset adjustments"},{Smart,"Smart Preview"}});
+        menu("_View",{{TerminalCommand,"Terminal Preview    Ctrl+T"},{Reset51,"Reset Workspace"},{Original,"Original"},{Split,"Split"},{Ansi,"ANSI"},{PairView,"Side by side"},{ColorsView,"Compare Formats"},{FitView,"Fit to window    Ctrl+0"},{Actual,"Actual size       Ctrl+1"},
                       {Grid,"Character grid    Ctrl+G"},{Side,"Settings panel    Tab"},{Full,"Full screen    F11"},{BlockyView,"Blocky scaling"},{SmoothView,"Smooth scaling"}});
-        menu("_Help",{{Help,"Keyboard shortcuts    F1"},{CheckUpdates,"Check for Updates"},{About,"About ANSI-X Studio"}});
-        pack(header,gtk_label_new(""),true);cls(pack(header,gtk_label_new("PUBLIC PREVIEW    /    03.1")),"badge");
+        menu("_Help",{{Wiki5,"ANSI-X Studio Wiki"},{Guide52,"Control guide"},{Help,"Keyboard shortcuts"},{CheckUpdates,"Check for Updates"},{About,"About ANSI-X Studio"}});
+        auto action=[&](const char* label,int id){
+            auto w=pack(header,gtk_button_new_with_label(label));tag(w,id);tip51(w,hintFor51(id));gtk_widget_set_focus_on_click(w,FALSE);
+            connectSignal(w,"clicked",G_CALLBACK(+[](W b,Studio* st){st->command(index(b));}),this);return w;
+        };
+        convertButton=action("Convert",Convert4);action("Enhance",Enhance5);editButton=action("Edit",Edit4);action("Terminal Preview",TerminalCommand);action("New",New51);action("Save",Save4);action("Batch",Batch4);
+        pack(header,gtk_label_new(""),true);cls(pack(header,gtk_label_new("PUBLIC PREVIEW    /    05.2")),"badge");
         auto bar2=pack(root,box(false,0));cls(bar2,"bar");
         button(bar2,"Open",Open);icon(bar2,Undo,"Undo (Ctrl+Z)");icon(bar2,Redo,"Redo (Ctrl+Y)");
         auto views=pack(bar2,box(false,0));margin(views,12);
         button(views,"Original",Original);button(views,"Split",Split);button(views,"ANSI",Ansi);
         icon(bar2,Minus,"Zoom out");cls(button(bar2,"Auto",Actual),"icon");icon(bar2,Plus,"Zoom in");
         margin(button(bar2,"Fit",FitView),10);
-        button(bar2,"Side by side",PairView);button(bar2,"16 vs 256",ColorsView);
+        button(bar2,"Side by side",PairView);button(bar2,"Compare Formats",ColorsView);
         pack(bar2,gtk_label_new(""),true);
-        button(bar2,"ANSI-16",Small);button(bar2,"ANSI-256",Rich);
+        pack(bar2,gtk_label_new("Output Format  "));button(bar2,"ANSI-16",Small);button(bar2,"ANSI-256",Rich);
         cropBar=pack(root,box());cls(cropBar,"bar");
-        pack(cropBar,gtk_label_new("Drag to crop or export the full picture. Move a selection or resize from a corner."),true);
+        cropInfo=pack(cropBar,gtk_label_new(""),true);
         cls(button(cropBar,"Apply crop",Apply),"primary");button(cropBar,"Cancel",Cancel);
     }
     void tools(W area){
-        auto strip=pack(area,box(true,8));cls(strip,"strip");gtk_widget_set_margin_top(strip,10);
+        auto strip=strip51=pack(area,box(true,8));cls(strip,"strip");gtk_widget_set_margin_top(strip,10);
         icon(strip,Hand,"Pan (H)");icon(strip,Crop,"Crop source (C)");icon(strip,Grid,"Character grid (Ctrl+G)");
         icon(strip,Full,"Full screen (F11)");icon(strip,Side,"Settings panel (Tab)");
         pack(strip,gtk_label_new(""),true);icon(strip,About,"About ANSI-X Studio");

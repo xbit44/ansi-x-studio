@@ -1,10 +1,14 @@
-ANSI-X Studio | Public Preview 3.1 | @PLATFORM@
+ANSI-X Studio | Public Preview 5.2 | @PLATFORM@
 ==================================================
 
 Extract the entire tar.gz into a dedicated directory. From a graphical
 desktop, open a terminal in that directory and run ./ansi-x or pass an
 image filename to ./ansi-x. This is a desktop application and needs a
 display. You can move the directory. No installer is included.
+
+Studio uses the gray and green X-Bit icon. For a desktop launcher,
+choose the included ansi-x.png as its icon and the full path to
+ansi-x as its command. Keep both files in the same folder.
 
 @RUNTIME@
 The program uses the desktop's GTK 3 and GdkPixbuf image loaders.
@@ -15,13 +19,127 @@ The desktop theme controls the Open and Export dialogs. The workspace
 stays dark. Studio saves color mode, panel width and Smart Preview to
 ansi-x.ini beside the application if the folder is writable.
 File > Exit or Ctrl+Q closes Studio, including without a title bar.
-Press F1 for shortcuts. Tab hides or shows settings. Drag the left
+Press F1 for help. Tab hides or shows settings. Drag the left
 edge of the settings panel to resize it. F11 toggles full screen.
 
-Public Preview 3.1
+First run and upgrades
+----------------------
+Keep the old folder and save any work before upgrading. Extract this
+version into a separate folder. Reopen a copy of your project, save
+under a new name and check the result. Keep linked sources available.
+
+Open Help > ANSI-X Studio Wiki for the offline guide. Press / to search.
+Try docs/wiki/tutorials.html with the supplied examples. See the board
+checks in docs/wiki/boards.html before replacing a live display.
+
+Help > Control guide explains all conversion settings. Point at Backdrop
+and press F1. Black, Gray and White fill transparent pixels and empty
+margins. An opaque picture that fills the whole screen looks the same.
+Try nightwave-source.png at 80 x 50 with Framing set to Fit to see it.
+The Fit button above the canvas controls zoom only.
+
+Public Preview 5.2
 -------------------
-Extract this preview into its own writable folder. Keep earlier
-versions in separate folders. Your existing files can stay where they are.
+Press Ctrl+T for Terminal Preview. Choose a caller screen size, then
+try Prompt and Compatibility check. Play 9600 shows the screen arriving
+over a simulated line. F11 hides the controls. Esc returns to the window.
+Press F1 there for playback, scrolling and PNG capture help.
+
+Work on copies of your BBS screens.
+Use a dedicated writable folder for this version.
+
+Convert turns pictures into ANSI. Enhance previews new colors on ANSI
+screens. Edit changes cells by hand. Try Ctrl+N for a blank screen.
+Use Box to draw a border and Text to type inside it. Check column 80
+with 79 / 80. Look under Advanced for artwork layers. Save an embedded
+project to keep the layers. An ANSI export contains the visible result.
+
+Output Format chooses a palette. A 12-color menu may still use only
+12 colors in ANSI-256. Compare Formats (Ctrl+D) shows both counts.
+To add shades choose Enhance (Ctrl+M). Ctrl+J opens keyboard profiles.
+Classic ANSI shows the F-key strip. Use Ctrl+F1 for Edit help
+in Classic ANSI or Custom.
+Read docs/wiki/workbench.html for text, fills, canvas and layer tools.
+
+Try File > Open Example and choose switchboard.ans. Select 80 columns.
+Click Enhance and try Neon. Compare ANSI-16 and ANSI-256.
+Choose Apply to update this tab or Cancel to leave it alone.
+Ctrl+H opens Replace Colors. Batch also offers ANSI Enhancement.
+The first enhanced save suggests a copy. Use a project to retain
+regional effects and variations. Keep older projects and presets.
+Save upgrades under new names. Older releases cannot read AXP5.10.
+Enhancement preferences live in preferences.ax5 beside the program.
+
+Read Help > ANSI-X Studio Wiki or open docs/wiki/index.html offline.
+Press F1 to jump to a topic. Open docs/wiki/changes.html for What's New.
+Keep docs, examples and licenses with the application.
+
+Open two files to see the tab bar. Click a tab, drag it to reorder or use
+Ctrl+Tab to switch. Ctrl+W and middle-click close a tab. An asterisk marks
+unsaved changes. Each tab keeps its own view, conversion and undo history.
+Opening a menu at 80 x 22 keeps that size in its own tab. Your next picture
+uses your last picture settings, starting at 80 x Auto.
+
+Edit a screen
+-------------
+Click Edit on the toolbar. Use Pencil, Line or Box on the canvas.
+Click FG or BG and choose a color. Click the arrows under CP437 to browse
+characters. Blocks returns to the block characters. Some control bytes
+cannot be used in ANSI. Choose Text, click the canvas and type plain ASCII.
+Use the CP437 picker and Pencil for special characters. Picker samples a
+cell. Use middle-drag to pan, the wheel to zoom and Ctrl+G for a grid.
+
+The four highlighted Apply Changes buttons are enabled at first. To change
+only the text color, leave Foreground on and turn the other three off.
+Blink sets the value to paint. The Blink button under Apply Changes decides
+whether that value is applied. iCE uses bright backgrounds instead of blink.
+
+Select a rectangle and press Ctrl+C. In an Edit tab press Ctrl+V. Click
+or drag to position the preview, then use arrows for fine adjustments.
+Standard includes spaces. Transparent skips them. Enter applies, Esc cancels.
+Stay inside the destination. Cells outside its edges are clipped.
+
+Eraser defaults to Restore, which reveals the original. Clear puts a space
+in the current background color. Select a rectangle and click Erase or
+press Delete. Ctrl+Z and Ctrl+Y undo and redo. A stroke counts as one edit.
+Toggle Touch-ups to compare. Hidden touch-ups are also hidden in exports.
+If the framing changes, edits wait for the same size and crop to return.
+Save a project to keep the original and all sets of edits.
+
+In Edit, Advanced offers Auto, DOS, Cube, Grays, In use and Favorites.
+Choose a color and click Add / remove current favorite to customize the
+list. The available ink and paper colors follow the current color mode.
+Use File > Save preset and Load preset to share .axpreset conversion
+settings without the image, crop coordinates, edits or file paths.
+
+Save and recover
+----------------
+Ctrl+S saves ordinary edits in place with one backup, for example
+WELCOME.CLR.bak. Each save replaces the previous backup. If backup fails,
+use File > Save As. A saved screen represents the visible cells and can
+lose original escape sequences or comments. Keep a separate original.
+For a new picture, Ctrl+S asks for an output file. Ctrl+E exports a copy
+and leaves the editable project open. You can export without a project.
+
+File > Save embedded project stores a portable .axp with full-resolution
+decoded pixels, original cells, conversion and export settings, touch-ups
+and view. A large photo can produce a large project. Save linked project
+keeps the original path instead. Use Locate Missing File if the source
+moves. Choose the same original. Open the .axp like a picture and use
+Ctrl+S to update it. Undo history stays in the open tab only.
+
+Every five minutes Studio saves changed tabs under recovery beside the
+program. After a crash, reopen Studio and choose which tabs to restore.
+Save recovered work to a new file. The File menu can pause recovery for
+this session. Closing and discarding changes removes that recovery copy.
+
+Batch
+-----
+Click Batch. Choose Pictures, a Destination, color mode, dimensions and a
+preset. Review the list before selecting Convert. Existing files are skipped.
+Export Both uses .ans and -256.ans. Cancellation keeps completed files.
+Batch works independently of open tabs and reports saved, skipped and
+failed counts. Check the destination before using the results on a board.
 
 Pictures open with Crop ready. Drag to select an area and press Enter.
 Esc switches to the hand. To use the full picture right away, click
@@ -46,7 +164,7 @@ file looks wrong, reopen it and choose Classic ANSI or iCE yourself.
 In ANSI view, only the blinking foreground disappears. The original
 image and PNG show the steady, visible phase. Keep the original size
 and default conversion settings to preserve blink in ANSI or CLR.
-Effects and cropping convert cells to a still image. iCE and BIN
+Picture filters and cropping can flatten cells. iCE and BIN
 export use bright backgrounds and cannot retain classic blinking.
 
 Use CP437 rather than UTF-8. True color, music, custom fonts and some
@@ -57,7 +175,7 @@ for a direct comparison at actual size.
 
 At the original dimensions and default conversion settings the importer
 keeps the character cells. Converting to a different color mode maps the
-colors. Cropping, resizing or applying effects converts the rendered
+colors. Cropping, resizing or using picture filters converts the rendered
 image back to blocks. Re-exporting writes a new static display. It does
 not preserve original control codes, comments or timing. Use a new name.
 
@@ -87,6 +205,15 @@ printable ASCII. Title allows 35 characters, author and group 20 each.
 BIN with SAUCE needs an even width. For 79 columns use BIN without
 SAUCE or choose ANSI. Open headerless BIN at its original width.
 
+Picture exports use the source name. For 8086.png the suggestions
+are 8086.ans and 8086-256.ans. Edit either suggestion before saving.
+To change future suggestions, open Settings > Picture exports. Choose
+Source filename, ANSI-X filename (ansi-x) or Custom filename. Enter
+just the custom name, without a folder or extension, then click Apply.
+Studio remembers this choice locally. Unnamed sources use ansi-x in
+Source filename mode. PNG previews add -preview. Enhanced artwork
+and batch exports have separate naming rules.
+
 Export Both (Ctrl+Shift+E) always produces two .ans files. Studio
 renders the two color modes independently. The first filename is for
 ANSI-16. The default second file uses -256 in the same folder. Change
@@ -111,7 +238,7 @@ lets you restrict the direction of splits and the use of shade characters.
 Compare
 -------
 Side by side shows the framed original on the left and the current ANSI
-on the right. The 16 vs 256 view shows ANSI-16 on the left and ANSI-256
+on the right. The Compare Formats view shows ANSI-16 on the left and ANSI-256
 on the right. View also lists these choices. Format still controls which
 file you export. Neither view combines the two pictures in the .ans.
 Return to ANSI or Split for the cell grid and numbered rulers.
@@ -149,8 +276,10 @@ Zero rows selects Auto. Maximum 320 columns, 1000 rows or 100000 cells.
 Use images up to 48 megapixels. Use Fit to keep the entire picture,
 Fill to crop to fixed dimensions or Stretch to change its proportions.
 Click the crop icon, press C or select Manual crop under Framing.
-Drag a box on the original. Move it by dragging inside, resize it
-by dragging a corner, or draw a new box outside the old one.
+Drag a box. Drag inside to move it or outside to draw a new box.
+Drag either side to change only the width, the top or bottom for
+height, or a corner for both. The cyan handles mark the edges.
+Watch the size in source pixels while dragging.
 Check the live preview. Click Apply crop or press Enter to keep it.
 Cancel or Esc discards the edit. Select Fit under Framing to start over.
 
@@ -168,8 +297,8 @@ slider to reset it. Click a number to type within its range.
 Enter applies it. Esc cancels. Leaving the field accepts a valid value.
 Ctrl+Z and Ctrl+Y undo and redo conversion settings.
 
-Ctrl+O opens a picture. Ctrl+E initially exports ANSI to ansi-x.ans or
-ansi-x-256.ans by default. Change the filename as needed. Ctrl+Shift+E
+Ctrl+O opens a picture. Ctrl+E suggests the picture name with the
+selected extension. Change the name as needed. Ctrl+Shift+E
 exports both. Choose the 16-color filename, for example welcome.ans.
 The second file is welcome-256.ans. Existing files require confirmation.
 The source picture is unchanged.

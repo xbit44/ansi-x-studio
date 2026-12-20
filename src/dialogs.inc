@@ -1,4 +1,5 @@
 INT_PTR CALLBACK readDialog(HWND dlg,UINT msg,WPARAM wp,LPARAM lp){
+    if(msg==WM_HELP)return dialogHelp52(dlg,Artwork52);
     if(msg==WM_INITDIALOG){
         auto& a=*reinterpret_cast<Artwork*>(lp);
         SetDlgItemInt(dlg,11,a.width,FALSE);
@@ -24,9 +25,11 @@ INT_PTR CALLBACK readDialog(HWND dlg,UINT msg,WPARAM wp,LPARAM lp){
     return FALSE;
 }
 INT_PTR CALLBACK outputDialog(HWND dlg,UINT msg,WPARAM wp,LPARAM lp){
+    if(msg==WM_HELP)return dialogHelp52(dlg,Export52);
     if(msg==WM_INITDIALOG)SetWindowLongPtrW(dlg,DWLP_USER,lp);
     if(msg!=WM_INITDIALOG&&msg!=WM_COMMAND)return FALSE;
-    auto& d=*reinterpret_cast<Delivery*>(GetWindowLongPtrW(dlg,DWLP_USER));
+    auto& settings=*reinterpret_cast<ExportSettings52*>(GetWindowLongPtrW(dlg,DWLP_USER));
+    auto& d=settings.output;
     auto select=[&](int id,int n){SendDlgItemMessageW(dlg,id,CB_SETCURSEL,n,0);};
     auto index=[&](int id){return int(SendDlgItemMessageW(dlg,id,CB_GETCURSEL,0,0));};
     auto checks=[&]{
@@ -36,6 +39,11 @@ INT_PTR CALLBACK outputDialog(HWND dlg,UINT msg,WPARAM wp,LPARAM lp){
     if(msg==WM_INITDIALOG){
         for(auto s:outputTitles)SendDlgItemMessageW(dlg,21,CB_ADDSTRING,0,(LPARAM)wide(s).c_str());
         for(auto s:profileTitles)SendDlgItemMessageW(dlg,22,CB_ADDSTRING,0,(LPARAM)wide(s).c_str());
+        for(auto s:pictureNames52)SendDlgItemMessageW(dlg,32,CB_ADDSTRING,0,(LPARAM)wide(s).c_str());
+        select(32,settings.picture.mode);
+        SendDlgItemMessageW(dlg,33,EM_SETLIMITTEXT,80,0);
+        SetDlgItemTextW(dlg,33,wide(settings.picture.custom.c_str()).c_str());
+        EnableWindow(GetDlgItem(dlg,33),index(32)==2);
         select(21,d.format);select(22,d.profile);checks();CheckDlgButton(dlg,31,d.ask);
         int i=27;
         for(auto s:{d.title,d.author,d.group,d.suffix}){
@@ -45,6 +53,7 @@ INT_PTR CALLBACK outputDialog(HWND dlg,UINT msg,WPARAM wp,LPARAM lp){
         return TRUE;
     }
     int id=LOWORD(wp);
+    if(id==32&&HIWORD(wp)==CBN_SELCHANGE){EnableWindow(GetDlgItem(dlg,33),index(32)==2);return TRUE;}
     if(id==22&&HIWORD(wp)==CBN_SELCHANGE){d.preset(index(22));checks();return TRUE;}
     if(id>=23&&id<=26&&HIWORD(wp)==BN_CLICKED){select(22,2);return TRUE;}
     if(id==IDCANCEL){EndDialog(dlg,0);return TRUE;}
@@ -65,7 +74,10 @@ INT_PTR CALLBACK outputDialog(HWND dlg,UINT msg,WPARAM wp,LPARAM lp){
         d.home=IsDlgButtonChecked(dlg,25)!=0;d.sauce=IsDlgButtonChecked(dlg,26)!=0;
         d.title=fieldText(27);d.author=fieldText(28);d.group=fieldText(29);
         d.suffix=fieldText(30);d.ask=IsDlgButtonChecked(dlg,31)!=0;
-        d.validate();EndDialog(dlg,1);
+        d.validate();
+        wchar_t name[81]{};GetDlgItemTextW(dlg,33,name,81);
+        settings.picture.set(index(32),fs::path(name).u8string());
+        EndDialog(dlg,1);
     }catch(exception& e){MessageBoxW(dlg,wide(e.what()).c_str(),title,MB_OK);}
     return TRUE;
 }

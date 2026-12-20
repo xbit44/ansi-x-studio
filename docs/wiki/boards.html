@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test a screen on your board · ANSI-X Studio</title>
+<link rel="stylesheet" href="studio.css">
+<script defer src="topics.js"></script>
+<script defer src="search.js"></script>
+</head>
+<body>
+<a class="skip" href="#guide">Skip to article</a>
+<header><a href="index.html">ANSI-X Studio</a><span>Offline Wiki</span><small>Preview 5.2</small></header>
+<main>
+<nav aria-label="Wiki chapters">
+<input type="search" aria-label="Search Wiki" placeholder="Search the Wiki    /" autocomplete="off">
+<output aria-live="polite"></output>
+<details open><summary>Browse chapters</summary>
+<section><h2>First steps</h2>
+<a href="index.html" data-page="index">Start here</a>
+<a href="install.html" data-page="install">Install or upgrade</a>
+<a href="tutorials.html" data-page="tutorials">Four walkthroughs</a>
+<a href="examples.html" data-page="examples">Practice files</a>
+</section>
+<section><h2>Make a screen</h2>
+<a href="convert.html" data-page="convert">Convert a picture</a>
+<a href="controls.html" data-page="controls">Control guide</a>
+<a href="enhance.html" data-page="enhance">Enhance colors</a>
+<a href="workbench.html" data-page="workbench">Draw and use layers</a>
+<a href="edit.html" data-page="edit">Edit cells and colors</a>
+<a href="projects.html" data-page="projects">Projects and recovery</a>
+</section>
+<section><h2>Put it on your BBS</h2>
+<a href="terminal.html" data-page="terminal">Terminal Preview</a>
+<a href="output.html" data-page="output">Export settings</a>
+<a href="batch.html" data-page="batch">Batch jobs</a>
+<a href="bbs.html" data-page="bbs">Legacy artwork</a>
+<a href="boards.html" data-page="boards" aria-current="page">Board setup tips</a>
+</section>
+<section><h2>Reference</h2>
+<a href="keys.html" data-page="keys">Keyboard shortcuts</a>
+<a href="faq.html" data-page="faq">Troubleshooting</a>
+<a href="glossary.html" data-page="glossary">Glossary</a>
+<a href="changes.html" data-page="changes">What’s new</a>
+</section>
+</details>
+</nav>
+<article id="guide">
+<h1>Test a screen on your board</h1>
+<p>Start with a copy on a test board. A screen may mix ANSI artwork with instructions for the BBS. Studio works on the visible artwork. Keep any commands, timing or login logic in the original until you have verified a replacement.</p>
+<h2>Before you edit</h2>
+<ol>
+<li>Note the original filename, width, palette and the row where the board asks for input. Keep the original file in a separate backup folder.</li>
+<li>Open the copy. Start with 80 columns if you have no width information. If borders shift, reopen at the actual width.</li>
+<li>Open <strong>Enhance &gt; Advanced &gt; Protect</strong>. Check the BBS choice and Show command areas. If Auto is unsure, choose the board yourself. These checks protect recognized areas during coloring. They cannot restore commands removed during import.</li></ol>
+<h2 id="spitfire">Original Spitfire</h2>
+<p>Open the <strong>.CLR</strong> file directly. Try Attributes set to Classic ANSI if the welcome sign should blink. Choose Spitfire under Protect. Keep the original grid and choose ANSI-16. Press Ctrl+Shift+S, select Spitfire ANSI and BBS Display, then Apply. Ctrl+E writes a .clr copy. Match the filename your board expects, including any DOS name limits. Check the menu hotkeys, blinking lights and the input line on a test call.</p>
+<h2 id="sfx">Spitfire-X</h2>
+<p>Choose Spitfire-X under Protect. Check any <code>@GRAPHICS@</code> fields and keep board-specific instructions separate. For static screens start with BBS Display. Use Export Both for a classic version and a 256-color version. Configure the test board to show each file explicitly. A <code>-256</code> filename alone does not select a caller’s color mode. Check the screen from both kinds of caller session.</p>
+<h2 id="synchronet">Synchronet</h2>
+<p>Choose Synchronet under Protect. Inspect visible @-codes and any Ctrl-A formatting in the source. If the menu depends on them, edit the static art separately and put it back with the board’s own tools. Test the result with a real caller account. Check that substitutions still expand, color resets are correct and the next prompt appears in the right place.</p>
+<h2>Other boards and final checks</h2>
+<p>Use Generic ANSI for plain screens. Start with ANSI-16 and BBS Display. Ctrl+T lets you check width, wrapping, blink and the prompt. Reopen the exported file, then call your test board with the intended terminal. If a command prints as text, disappears or changes behavior, keep the original in service.</p>
+<p><a href="bbs.html">Understand the import limits</a> · <a href="terminal.html">Run the compatibility check</a> · <a href="output.html">Export settings</a></p>
+<footer><a href="index.html">Start here</a> · <a href="glossary.html">Glossary</a> · <a href="#guide">Back to top</a></footer>
+</article>
+</main>
+</body>
+</html>

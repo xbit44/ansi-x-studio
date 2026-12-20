@@ -57,7 +57,7 @@ Image importGrid(const Artwork& art,int width){
     if(width<1||width>320)throw runtime_error("Enter a width from 1 to 320 columns.");
     auto grid=make_shared<ArtworkGrid>();
     grid->w=width;grid->ice=art.attributes==Detect?art.ice:art.attributes==BrightPaper;
-    bool ice=grid->ice;
+    bool ice=grid->ice,ignored=false;
     const int rows=min(1000,100000/width);
     auto& cells=grid->cells;
     auto grow=[&](int y){
@@ -110,7 +110,7 @@ Image importGrid(const Artwork& art,int width){
                     grid->rich=true;
                     if(v==38){fg=a[i+2];bold=false;}else bg=a[i+2];
                     i+=2;
-                }
+                }else ignored=true;
             }
         };
         for(size_t pos=0;pos<data.size();){
@@ -120,7 +120,7 @@ Image importGrid(const Artwork& art,int width){
             if(ch==9){x=min(width,(x/8+1)*8);continue;}
             if(ch==8){x=max(0,x-1);continue;}
             if(ch==26)break;
-            if(ch!=27){if(ch>=32||ch==2||ch==3)put(ch);continue;}
+            if(ch!=27){if(ch>=32||ch==2||ch==3)put(ch);else ignored=true;continue;}
             if(pos>=data.size()||data[pos++]!='[')
                 throw runtime_error("Unsupported escape sequence. Open static CP437 artwork only.");
             bool priv=pos<data.size()&&data[pos]=='?';
@@ -138,6 +138,7 @@ Image importGrid(const Artwork& art,int width){
             char op=data[pos++];
             int d=max(1,a[0]);
             if(priv){
+                if(a.size()!=1||(a[0]!=7&&a[0]!=33))ignored=true;
                 if(a[0]==7&&(op=='h'||op=='l'))wrap=op=='h';
                 if(a[0]==33&&art.attributes==Detect){
                     ice=op=='h';
@@ -181,7 +182,7 @@ Image importGrid(const Artwork& art,int width){
     if(any_of(cells.begin(),cells.end(),[](Cell c){return c.blink;}))grid->ice=false;
     if(!grid->h)throw runtime_error("No visible artwork found.");
     Image im;
-    im.original=grid;im.w=width*8;im.h=grid->h*16;
+    im.ignoredControls=ignored;im.risky=!art.bin&&rules5(art.data);im.original=grid;im.w=width*8;im.h=grid->h*16;
     im.pixels.resize(size_t(im.w)*im.h);
     for(int y=0;y<im.h;y++)for(int x=0;x<im.w;x++){
         auto c=cells[(y/16)*width+x/8];

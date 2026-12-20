@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Export settings and file size · ANSI-X Studio</title>
+<link rel="stylesheet" href="studio.css">
+<script defer src="topics.js"></script>
+<script defer src="search.js"></script>
+</head>
+<body>
+<a class="skip" href="#guide">Skip to article</a>
+<header><a href="index.html">ANSI-X Studio</a><span>Offline Wiki</span><small>Preview 5.2</small></header>
+<main>
+<nav aria-label="Wiki chapters">
+<input type="search" aria-label="Search Wiki" placeholder="Search the Wiki    /" autocomplete="off">
+<output aria-live="polite"></output>
+<details open><summary>Browse chapters</summary>
+<section><h2>First steps</h2>
+<a href="index.html" data-page="index">Start here</a>
+<a href="install.html" data-page="install">Install or upgrade</a>
+<a href="tutorials.html" data-page="tutorials">Four walkthroughs</a>
+<a href="examples.html" data-page="examples">Practice files</a>
+</section>
+<section><h2>Make a screen</h2>
+<a href="convert.html" data-page="convert">Convert a picture</a>
+<a href="controls.html" data-page="controls">Control guide</a>
+<a href="enhance.html" data-page="enhance">Enhance colors</a>
+<a href="workbench.html" data-page="workbench">Draw and use layers</a>
+<a href="edit.html" data-page="edit">Edit cells and colors</a>
+<a href="projects.html" data-page="projects">Projects and recovery</a>
+</section>
+<section><h2>Put it on your BBS</h2>
+<a href="terminal.html" data-page="terminal">Terminal Preview</a>
+<a href="output.html" data-page="output" aria-current="page">Export settings</a>
+<a href="batch.html" data-page="batch">Batch jobs</a>
+<a href="bbs.html" data-page="bbs">Legacy artwork</a>
+<a href="boards.html" data-page="boards">Board setup tips</a>
+</section>
+<section><h2>Reference</h2>
+<a href="keys.html" data-page="keys">Keyboard shortcuts</a>
+<a href="faq.html" data-page="faq">Troubleshooting</a>
+<a href="glossary.html" data-page="glossary">Glossary</a>
+<a href="changes.html" data-page="changes">What’s new</a>
+</section>
+</details>
+</nav>
+<article id="guide">
+<h1>Export settings and file size</h1>
+<p>Ctrl+E exports visible artwork. Ctrl+Shift+S opens export settings. BBS Display starts optimized, without SAUCE, clearing or repositioning. Art Pack adds metadata. Custom lets you choose. Ctrl+Shift+E exports both palettes as separate ANSI files.</p>
+<h2>Pick a format</h2>
+<p>ANSI preserves CP437 and classic blink. Spitfire ANSI writes .clr. iCE uses the blink bit for bright backgrounds. BIN stores character and attribute bytes. Plain ASCII loses color. PNG captures a static picture. A flat file cannot retain the editable stack. Save an .axp too.</p>
+<h2>Enhanced names</h2>
+<p>MAIN999.CLR suggests MAIN999-enhanced.ans or MAIN999-256.ans. Use CLR for a .clr copy. In Enhance Colors &gt; Advanced &gt; Output adjust the suffixes, remember a folder or switch on DOS 8.3 names. Keep a distinct destination for each output. An overwrite keeps one verified .bak.</p>
+<h2>Slow links</h2>
+<p>Lossless is the default. Balanced and Compact can merge adjacent colors. Use Compare unoptimized before accepting compromises. Set Target bytes as a warning and Baud to estimate transfer time. A warning is not a size cap. The gallery estimates the ANSI data stream. Metadata, the terminal and network overhead can affect actual results.</p>
+<p><a href="projects.html">How Ctrl+S differs from export</a></p>
+<h2>Choose an export profile</h2>
+<p>Open Settings beside Export Both. Choose Output and Profile, then Apply. Check again after you open another screen. BBS Display keeps clearing, cursor positioning and SAUCE off. In Custom, clear and home apply only to ANSI, CLR and iCE.</p>
+<p>Use printable ASCII for SAUCE. Allow 35 characters for the title and 20 each for author and group. BIN with SAUCE needs an even width. At 79 columns choose ANSI or leave SAUCE off in BIN. PNG contains just the artwork. To capture the caller view with the prompt, use <a href="terminal.html">Terminal Preview</a> and press P.</p>
+<h2>How do I change the suggested filename?</h2>
+<p>With <strong>Source filename</strong>, <code>8086.png</code> gives you <code>8086.ans</code> for ANSI-16 and <code>8086-256.ans</code> for ANSI-256. A name like <code>my.board.png</code> keeps the dot in <code>my.board.ans</code>. Unnamed pictures use <code>ansi-x</code>. PNG previews add <code>-preview</code>.</p>
+<p>To use the same name each time, choose Settings &gt; Picture exports. Select <strong>ANSI-X filename</strong> for <code>ansi-x</code> or <strong>Custom filename</strong> and type a name without a folder or extension. Click Apply. Studio remembers your choice locally. You can still edit a suggestion for one export. Enhanced screens and batch jobs use their own naming rules.</p>
+<p>Export Both creates two .ans files. Give ANSI-16 its name first. By default the 256-color version gets -256 in the same folder. Rename the first file to <code>menu.ans</code> and the second becomes <code>menu-256.ans</code>. In Settings, change the 256 suffix or choose a separate path for the second file if needed. Reopen the files to check them before use.</p>
+<footer><a href="index.html">Start here</a> · <a href="glossary.html">Glossary</a> · <a href="#guide">Back to top</a></footer>
+</article>
+</main>
+</body>
+</html>

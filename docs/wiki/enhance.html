@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enhance colors · ANSI-X Studio</title>
+<link rel="stylesheet" href="studio.css">
+<script defer src="topics.js"></script>
+<script defer src="search.js"></script>
+</head>
+<body>
+<a class="skip" href="#guide">Skip to article</a>
+<header><a href="index.html">ANSI-X Studio</a><span>Offline Wiki</span><small>Preview 5.2</small></header>
+<main>
+<nav aria-label="Wiki chapters">
+<input type="search" aria-label="Search Wiki" placeholder="Search the Wiki    /" autocomplete="off">
+<output aria-live="polite"></output>
+<details open><summary>Browse chapters</summary>
+<section><h2>First steps</h2>
+<a href="index.html" data-page="index">Start here</a>
+<a href="install.html" data-page="install">Install or upgrade</a>
+<a href="tutorials.html" data-page="tutorials">Four walkthroughs</a>
+<a href="examples.html" data-page="examples">Practice files</a>
+</section>
+<section><h2>Make a screen</h2>
+<a href="convert.html" data-page="convert">Convert a picture</a>
+<a href="controls.html" data-page="controls">Control guide</a>
+<a href="enhance.html" data-page="enhance" aria-current="page">Enhance colors</a>
+<a href="workbench.html" data-page="workbench">Draw and use layers</a>
+<a href="edit.html" data-page="edit">Edit cells and colors</a>
+<a href="projects.html" data-page="projects">Projects and recovery</a>
+</section>
+<section><h2>Put it on your BBS</h2>
+<a href="terminal.html" data-page="terminal">Terminal Preview</a>
+<a href="output.html" data-page="output">Export settings</a>
+<a href="batch.html" data-page="batch">Batch jobs</a>
+<a href="bbs.html" data-page="bbs">Legacy artwork</a>
+<a href="boards.html" data-page="boards">Board setup tips</a>
+</section>
+<section><h2>Reference</h2>
+<a href="keys.html" data-page="keys">Keyboard shortcuts</a>
+<a href="faq.html" data-page="faq">Troubleshooting</a>
+<a href="glossary.html" data-page="glossary">Glossary</a>
+<a href="changes.html" data-page="changes">What’s new</a>
+</section>
+</details>
+</nav>
+<article id="guide">
+<h1>Enhance colors</h1>
+<h2>Why do both sides look alike?</h2>
+<p>Output Format chooses the palette for export. A menu with 12 colors can still use 12 colors in ANSI-256. Studio chooses the closest matches. Compare Formats (Ctrl+D) shows each side's visible colors and leaves the output setting alone. Duplicate shades count once. The grid and controls do not count.</p>
+<p>To add shading, choose Enhance (Ctrl+M). Try Metallic on the artwork or Neon on a selection. Check protected text before you apply. Use ANSI-16 for older boards or ANSI-256 for more shades on compatible terminals.</p>
+<p>Drag a corner or maximize the window to see more artwork. The mouse wheel zooms the artwork inside the preview. Choose Fit to reset zoom and pan. In Split view, drag the cyan handle to compare the two sides.</p>
+<h2>Try Neon, Metallic or another look</h2>
+<ol>
+<li>Open a menu. To work on just one part, choose Edit and draw a rectangle with Select. Click Enhance. A new screen starts at Original.</li>
+<li>Choose ANSI-16 or ANSI-256. Linked uses the same settings and optimizes colors for each palette. Unlink to change only one. Copy across duplicates the current look.</li>
+<li>Pick a look. Start with Strength 50. Click Favorite to mark a look you want to find again.</li>
+</ol>
+<figure><a href="../screenshots/gallery.png"><img src="../screenshots/gallery.png" alt="Neon applied to Switchboard in Split view"></a><figcaption>ANSI-256, Linked and Neon at Strength 50. Apply keeps this look.</figcaption></figure>
+<dl>
+<dt>Original and Subtle</dt><dd>Choose Original for a baseline. Try Subtle if the menu already looks good and you only want a gentle lift.</dd>
+<dt>Vivid and Smooth</dt><dd>Vivid boosts color. Smooth softens transitions between shades.</dd>
+<dt>Metallic and Neon</dt><dd>Try Metallic on a tower or chrome border for bands of reflected light. Try Neon on a sign for bright accents.</dd>
+<dt>Atmospheric and Retro Glow</dt><dd>Atmospheric adds depth. Retro Glow gives the screen a warmer cast.</dd>
+<dt>Custom</dt><dd>Open Advanced and tune the effect yourself. Some colors already have a good match in ANSI-16, so a change can be small.</dd>
+</dl>
+<h2>Compare and apply</h2>
+<p>Use Split or Side by side. Click the two comparison names to cycle Original, Edited and Enhanced. Compare preset lets you pick the left look. Hold Space outside an entry to see the original. Pause blink freezes the comparison.</p>
+<p>Apply changes the tab. Cancel discards the preview. Ctrl+Z and Ctrl+Y step back and forward. Restore original colors clears the effects and color replacements. Save an embedded project to keep an editable copy.</p>
+<h2>Advanced controls</h2>
+<p>Adjust includes vibrance, contrast, highlights, shadows, smoothness, depth, warmth, color spread, edge emphasis, glow and black level. Enter a number in a value box and press Enter. Arrows step by one or ten with Shift. Double-click to reset. Enhanced shading is optional in ANSI-16. It can substitute graphical blocks. Use Show substitutions to review them. Blinking cells retain their character.</p>
+<h2>Lighting</h2>
+<p>Lighting starts off. Choose a directional light with one of eight directions or place a point source on the artwork. Control intensity, shadow depth, highlights, radius and color. Try Warm, Cool or Neutral, or enter RGB values.</p>
+<h2>Protect text, hotkeys and blinking cells</h2>
+<p>Protect locks text, hotkeys and blinking cells by default. Show protected and Highlight blink preview the masks. For a selection choose Foreground, Background or both and use Protect colors or Allow enhancement. Reset regions returns to automatic detection. Tint blinking cells changes color while retaining blink. See <a href="bbs.html">BBS compatibility</a> before exporting command text.</p>
+<h2>Regional effects and variations</h2>
+<p>Layers lists regional adjustments. Replace starts from the input. Combine uses earlier effects. Change strength, order or visibility, remove an effect or reset an area. Select an area before opening the gallery to isolate the next adjustment.</p>
+<p>Variations stores named snapshots in your project. Compare, restore, mark favorites, duplicate or delete. Export all writes numbered ANSI files and skips existing names. Restore a snapshot before comparing another with it. Save preset keeps reusable settings without the source, selections or touch-ups.</p>
+<p><a href="output.html">Compare size, speed and naming choices</a></p>
+<p><a href="bbs.html">Protect BBS commands</a></p>
+<footer><a href="index.html">Start here</a> · <a href="glossary.html">Glossary</a> · <a href="#guide">Back to top</a></footer>
+</article>
+</main>
+</body>
+</html>

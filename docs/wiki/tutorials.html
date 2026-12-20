@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Four walkthroughs for your first screens · ANSI-X Studio</title>
+<link rel="stylesheet" href="studio.css">
+<script defer src="topics.js"></script>
+<script defer src="search.js"></script>
+</head>
+<body>
+<a class="skip" href="#guide">Skip to article</a>
+<header><a href="index.html">ANSI-X Studio</a><span>Offline Wiki</span><small>Preview 5.2</small></header>
+<main>
+<nav aria-label="Wiki chapters">
+<input type="search" aria-label="Search Wiki" placeholder="Search the Wiki    /" autocomplete="off">
+<output aria-live="polite"></output>
+<details open><summary>Browse chapters</summary>
+<section><h2>First steps</h2>
+<a href="index.html" data-page="index">Start here</a>
+<a href="install.html" data-page="install">Install or upgrade</a>
+<a href="tutorials.html" data-page="tutorials" aria-current="page">Four walkthroughs</a>
+<a href="examples.html" data-page="examples">Practice files</a>
+</section>
+<section><h2>Make a screen</h2>
+<a href="convert.html" data-page="convert">Convert a picture</a>
+<a href="controls.html" data-page="controls">Control guide</a>
+<a href="enhance.html" data-page="enhance">Enhance colors</a>
+<a href="workbench.html" data-page="workbench">Draw and use layers</a>
+<a href="edit.html" data-page="edit">Edit cells and colors</a>
+<a href="projects.html" data-page="projects">Projects and recovery</a>
+</section>
+<section><h2>Put it on your BBS</h2>
+<a href="terminal.html" data-page="terminal">Terminal Preview</a>
+<a href="output.html" data-page="output">Export settings</a>
+<a href="batch.html" data-page="batch">Batch jobs</a>
+<a href="bbs.html" data-page="bbs">Legacy artwork</a>
+<a href="boards.html" data-page="boards">Board setup tips</a>
+</section>
+<section><h2>Reference</h2>
+<a href="keys.html" data-page="keys">Keyboard shortcuts</a>
+<a href="faq.html" data-page="faq">Troubleshooting</a>
+<a href="glossary.html" data-page="glossary">Glossary</a>
+<a href="changes.html" data-page="changes">What’s new</a>
+</section>
+</details>
+</nav>
+<article id="guide">
+<h1>Four walkthroughs for your first screens</h1>
+<p>Open files with <strong>File &gt; Open Example</strong>. Save your results to a separate practice folder. Click any screenshot to see it at full size.</p>
+<h2>1. Make a welcome screen from a picture</h2>
+<ol>
+<li>Open <code>nightwave-source.png</code>. If the crop handles are showing, press Esc to use the full picture.</li>
+<li>Choose ANSI-16, 80 × Auto, Fit, Auto and Adaptive. Click Split. Drag the divider across the sun. The status bar should show <strong>80 × 25</strong>.</li>
+<li>Press Ctrl+D to compare the sky in the two palettes. Choose ANSI-256 as Output Format if your callers can use the extra shades.</li>
+<li>To leave a row for the board, choose 80 × 24 and check the edges. Press Ctrl+Shift+E and name the first file <code>sunset.ans</code>. With default naming, the second is <code>sunset-256.ans</code>.</li></ol>
+<figure><a href="../screenshots/workspace.png"><img src="../screenshots/workspace.png" alt="Nightwave in Split at 80 by 25"></a><figcaption>Before saving room for a prompt, this picture uses the full screen.</figcaption></figure>
+<h2>2. Add color to an existing menu</h2>
+<ol>
+<li>Open <code>switchboard.ans</code> at 80 columns. Press Ctrl+M and choose ANSI-256. Click Neon and start at Strength 50.</li>
+<li>Slide the divider over the stripes. Hold Space over the preview to see the original. Check the menu keys on the right. Under Advanced &gt; Protect, use Show protected to find text that will stay put.</li>
+<li>To limit the effect to the emblem, cancel, choose Edit and use Select to draw around it. Reopen Enhance, check the area and try Neon again.</li>
+<li>Choose Apply. Use File &gt; Save embedded project and give the project a new name. Export a copy with Ctrl+E. Compare with <code>switchboard-256.ans</code> for another example.</li></ol>
+<figure><a href="../screenshots/gallery.png"><img src="../screenshots/gallery.png" alt="Switchboard with ANSI-256 and Neon selected in the gallery"></a><figcaption>Whole screen is selected here. A selection lets you work on the emblem alone.</figcaption></figure>
+<h2>3. Build a simple bulletin</h2>
+<ol>
+<li>Press Ctrl+N. Start at 80 × 25 in ANSI-16. Choose Box and drag a rectangle that stops short of the bottom and right edges.</li>
+<li>Choose Text, click inside and type ANSI-X. Choose Pencil. Under Apply Changes leave only Foreground on. Pick a different FG color and paint across the heading. The letters should stay in place.</li>
+<li>Press Ctrl+Z to undo the color change. Check <strong>79 / 80</strong> for stray marks and save an embedded project before adding more layers.</li></ol>
+<figure><a href="../screenshots/editor51.png"><img src="../screenshots/editor51.png" alt="A blank ANSI screen with a box and typed heading"></a><figcaption>Single-line borders leave the inside clear for your text.</figcaption></figure>
+<h2>4. Find the missing top row</h2>
+<ol>
+<li>Reopen the original <code>switchboard.ans</code>. Press Ctrl+T. Choose 80 × 25, VGA 8x16 and Instant.</li>
+<li>Turn on Prompt. Click Check issues or Compatibility check. The artwork uses 25 rows. With a prompt it needs 26. The row counter now starts at 2.</li>
+<li>Go Back, turn Prompt off and check the first row again. This changes the simulation only. To make room, choose Edit and open Canvas on a copy and review which row you can spare. Check column 80 before trimming anything.</li></ol>
+<figure><a href="../screenshots/checker.png"><img src="../screenshots/checker.png" alt="Compatibility check reports one row scrolled and one row using column 80"></a><figcaption>Two things to check before a caller sees this menu. The prompt needs room and a narrow terminal may wrap the right edge.</figcaption></figure>
+<p><a href="examples.html">Try seven more menus</a> · <a href="boards.html">Check a copy on a test board</a></p>
+<footer><a href="index.html">Start here</a> · <a href="glossary.html">Glossary</a> · <a href="#guide">Back to top</a></footer>
+</article>
+</main>
+</body>
+</html>

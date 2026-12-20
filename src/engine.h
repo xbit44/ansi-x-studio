@@ -14,6 +14,7 @@ struct Image {
     int w=0,h=0;
     std::vector<Pixel> pixels;
     int frames=1;
+    bool risky=false,ignoredControls=false;
 };
 using Source=std::shared_ptr<const Image>;
 Source openImage(const std::filesystem::path& path,int frame=0);
@@ -29,7 +30,16 @@ inline constexpr const char* patternNames[]={"Auto","None","Ordered 2x2","Ordere
 inline constexpr const char* fontNames[]={"VGA 8x16","Wide 9x16","EGA 8x14","Compact 8x8","Mini 6x10"};
 inline constexpr const char* customNames[]={"Horizontal + shade","Vertical + shade","Horizontal only","Vertical only","Shades only"};
 inline constexpr int fontWidths[]={8,9,8,8,6},fontHeights[]={16,16,14,8,10};
+struct Layers;
+struct Effects;
+struct Library5;
 struct Options {
+    std::shared_ptr<const Effects> effects;
+    std::shared_ptr<const Library5> variations;
+    std::shared_ptr<const Layers> layers;
+    bool visible=true;
+    int swatches=0;
+    std::vector<unsigned char> favorites;
     int columns=80, rows=0;
     Fit fit=Contain;
     Box crop{};
@@ -56,8 +66,10 @@ struct Frame {
     bool rich=false;
     std::vector<Cell> cells;
     Image bitmap,hidden;
+    int used=0,alternateUsed=0;
     const Image& display(bool off) const {return off&&hidden.w?hidden:bitmap;}
 };
+bool glyph(int ch,int x,int y);
 Pixel palette(int index,bool rich);
 Geometry geometry(const Image&,const Options&);
 Frame convert(const Image&,const Options&,const std::atomic<unsigned>* ticket=nullptr,unsigned id=0,
@@ -90,6 +102,14 @@ bool artworkPath(const std::filesystem::path&);
 Artwork readArtwork(const std::filesystem::path&);
 Image importGrid(const Artwork&,int width);
 void useGrid(Options&,const Image&);
+struct Playback52 {
+    Frame frame;
+    std::vector<size_t> ends;
+    size_t bytes=0,fileBytes=0;
+};
+Playback52 playback52(const Image&,Options,Delivery);
+void paintTerminal52(Frame&,int font);
+std::string capture52(const Frame&);
 std::string encode(const Frame&);
 std::string deliver(const Image&, Options, const Delivery&);
 std::filesystem::path pairedPath(const std::filesystem::path&,const Delivery&);

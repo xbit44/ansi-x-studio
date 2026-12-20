@@ -30,7 +30,7 @@ void validateTarget(const filesystem::path& p,const filesystem::path& src,int fo
     }
 }
 namespace {
-string ansiBytes(const Frame& frame,const Delivery& d){
+string ansiBytes(const Frame& frame,const Delivery& d,vector<size_t>* ends=nullptr){
     string raw="\033[0m";
     bool ice=d.format==IceANSI;
     if(ice)raw+="\033[?33h";
@@ -67,6 +67,7 @@ string ansiBytes(const Frame& frame,const Delivery& d){
             bool guard=frame.w>=80&&frame.h>=25&&y+1==frame.h&&x+1==frame.w;
             if(guard)raw+="\033[?7l";
             raw+=char(ch);
+            if(ends)ends->push_back(raw.size());
             if(guard)raw+="\033[?7h";
         }
     }
@@ -144,6 +145,32 @@ string pngBytes(const Frame& f){
     return png;
 }
 }
+// Record the byte at which each glyph reaches the caller, including SGR
+// and line breaks. SAUCE contributes to disk size only.
+Playback52 playback52(const Image& src,Options o,Delivery d){
+    d.format=o.ice?IceANSI:d.format==SpitfireCLR?SpitfireCLR:CurrentANSI;
+    d.validate();
+    Playback52 result;
+    auto& f=result.frame;
+    f=convert(src,o);
+    auto data=ansiBytes(f,d,&result.ends);
+    result.bytes=data.size();
+    if(d.sauce)addMetadata(data,f,d);
+    result.fileBytes=data.size();
+    f.bitmap={};f.hidden={};
+    return result;
+}
+void paintTerminal52(Frame& f,int font){
+    const int cw=fontWidths[font],ch=fontHeights[font];
+    auto& b=f.bitmap;
+    b.w=cw*f.w;b.h=ch*f.h;b.pixels.resize(b.w*b.h);
+    for(int i=0;i<f.w*f.h;i++){
+        auto c=f.cells[i];
+        for(int y=0;y<ch;y++)for(int x=0;x<cw;x++)
+            b.pixels[(i/f.w*ch+y)*b.w+i%f.w*cw+x]=palette(mark(c.ch,x,y,cw,ch)?c.fg:c.bg,f.rich);
+    }
+}
+string capture52(const Frame& f){return pngBytes(f);}
 string encode(const Frame& frame){return ansiBytes(frame,Delivery{});}
 string deliver(const Image& src,Options o,const Delivery& d){
     d.validate();
