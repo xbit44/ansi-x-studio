@@ -134,5 +134,34 @@ static int testStudio(Studio& s,int argc,char** argv){
     job.jobs=planBatch(job.inputs,job.folder,2);job.start();job.worker.join();
     check(job.done==2,"batch both");job.start();job.worker.join();check(job.skipped==2,"batch skip");
     cout<<"PASS project, text, undo, redo, paste, tabs, recovery, batch"<<endl;
+    if(auto root=std::getenv("AX_TEST_HELP")){
+        // Exercise the shipped local help through the real desktop handler.
+        // A failed launch normally opens a modal error. Fail CI instead of hanging.
+        auto guard=g_timeout_add(150,[](gpointer)->gboolean{
+            auto windows=gtk_window_list_toplevels();
+            for(auto w=windows;w;w=w->next){
+                if(GTK_IS_MESSAGE_DIALOG(w->data)&&gtk_widget_get_visible(GTK_WIDGET(w->data))){
+                    gchar* text=nullptr;
+                    g_object_get(w->data,"text",&text,nullptr);
+                    cerr<<"Help failed: "<<(text?text:"dialog")<<endl;
+                    exit(2);
+                }
+            }
+            g_list_free(windows);return G_SOURCE_CONTINUE;
+        },nullptr);
+        s.recoveryRoot=fs::path(root)/"recovery";
+        s.command(Studio::Wiki5);pump();
+        s.command(Studio::Edit4);pump();
+        check(s.editing4,"help from Edit");
+        for(int profile:{0,1,2}){
+            s.keys51.profile=profile;
+            auto cell=s.frame.cells[0].ch;
+            gtk_widget_grab_focus(s.canvas);
+            key(s.win,GDK_KEY_F1,profile?GDK_CONTROL_MASK:0);pump();
+            check(s.frame.cells[0].ch==cell,"help shortcut changed artwork");
+        }
+        g_source_remove(guard);
+        cout<<"PASS Help menu, Studio F1, Classic and Custom Ctrl+F1"<<endl;
+    }
     gtk_widget_destroy(s.win);return 0;
 }

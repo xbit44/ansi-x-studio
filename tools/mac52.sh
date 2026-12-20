@@ -74,7 +74,21 @@ PY
         src/unix.cpp src/engine.cpp $(pkg-config --cflags --libs gtk+-3.0) \
         -o build/check >build/compile-tests.log 2>&1 || { tail -100 build/compile-tests.log; exit 1; }
     cd build/checks
-    AX_SAMPLES="$root/build/samples" ../check --test "$unpacked/examples/nightwave-source.png" 2>&1 | tee ../gui.log
+    AX_TEST_HELP="$unpacked" AX_SAMPLES="$root/build/samples" ../check --test "$unpacked/examples/nightwave-source.png" 2>&1 | tee ../gui.log
+    swift - "$unpacked/docs/wiki/index.html" <<'SWIFT'
+import AppKit
+let page = URL(fileURLWithPath: CommandLine.arguments[1])
+guard let handler = NSWorkspace.shared.urlForApplication(toOpen: page),
+      let id = Bundle(url: handler)?.bundleIdentifier else { fatalError("No HTML handler") }
+for _ in 0..<20 {
+    if !NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty {
+        print("PASS default HTML handler running", id)
+        exit(0)
+    }
+    Thread.sleep(forTimeInterval: 0.5)
+}
+fatalError("Browser did not start")
+SWIFT
     test -s preview.png
     test "$(find gallery -name '*.ans' | wc -l)" -eq 180
     test "$(find examples -name '*.ans' | wc -l)" -eq 24

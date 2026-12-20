@@ -56,7 +56,7 @@ cp -R docs examples licenses build/
 ./build/ansi-x build/examples/nightwave-source.png
 ```
 
-Use a dedicated writable folder for this portable executable. The GUI needs an active desktop session. To reproduce the experimental archive from a clean checkout of this revision on macOS 15, run `bash tools/mac52.sh package` followed by `bash tools/mac52.sh test`. The test uses the public examples and synthesized blink data. It writes its output under `build/`. The downloadable executable depends on Homebrew GTK 3 and has no Developer ID signature or notarization.
+Use a dedicated writable folder for this portable executable. The GUI needs an active desktop session. To reproduce the experimental archive from a clean checkout of this revision on macOS 15, run `bash tools/mac52.sh package` followed by `bash tools/mac52.sh test`. The test uses the public examples and synthesized blink data. It opens the extracted Wiki in your default browser to check the Help menu and keyboard shortcuts. It writes its output under `build/`. The downloadable executable depends on Homebrew GTK 3 and has no Developer ID signature or notarization.
 
 ## Offline help
 
