@@ -12,6 +12,8 @@ Turn a picture into a BBS welcome screen, touch up a classic ANSI menu or draw a
 
 Extract the whole download into a new, writable program folder. Open **ANSI-X.exe** on Windows x64 or x86. From a Linux x64 or FreeBSD amd64 graphical desktop, run **`./ansi-x`** in that folder. The Unix versions use GTK 3. See the [Windows instructions](README.txt) or [Unix instructions](README-Unix.txt).
 
+**Apple Silicon Macs (experimental)** · Use the macOS arm64 archive on macOS 15 or later. Install native Homebrew GTK 3 with `brew install gtk+3`, then run `./ansi-x` from the extracted folder in Terminal. This portable build has no Developer ID signature or notarization, so macOS may block it. See the [Mac quick start](https://github.com/xbit44/ansi-x-studio/releases/tag/v0.1-preview.5.2#mac-quick-start) or [build from source](BUILDING.md#apple-silicon-macs).
+
 Keep your current version and your projects when upgrading. Save upgraded projects under new names. Open **Help > ANSI-X Studio Wiki** or `docs/wiki/index.html` for the searchable offline guide. **Help > Check for Updates** checks GitHub on request. This optional check needs curl on Unix.
 
 ## Try a picture or a menu
