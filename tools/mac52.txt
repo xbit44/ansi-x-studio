@@ -1,0 +1,20 @@
+Experimental Apple Silicon build for macOS 15 or later
+------------------------------------------------------
+Use an Apple Silicon Mac with native Homebrew in /opt/homebrew.
+Install GTK 3 once in Terminal with the following command.
+
+    brew install gtk+3
+
+Start Studio from this writable folder in Terminal.
+
+    ./ansi-x examples/nightwave-source.png
+
+This portable preview needs Homebrew at runtime. It has no .app bundle,
+Dock file handling or Finder Open With integration. Use File > Open or
+pass a filename in Terminal. Use Control for the Studio shortcuts.
+Keep the whole folder together. Preferences and recovery files are
+stored here. Keep important projects in a separate folder.
+
+This executable has an ad hoc signature. It has no Apple Developer ID
+signature or notarization. macOS may block a downloaded copy. You can
+build from source using BUILDING.md in the GitHub repository.

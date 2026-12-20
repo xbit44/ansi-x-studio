@@ -106,7 +106,9 @@ static int testStudio(Studio& s,int argc,char** argv){
     cout<<"PASS precision, undo, preview, crop, names, paired export"<<endl;
     s.opt.columns=79;s.opt.rows=0;s.opt.contrast=3;s.opt.rich=true;s.sync();s.render();pump();
     auto previous=s.current4;
-    auto legacy=readArtwork(fs::path(std::getenv("AX_SAMPLES"))/"welcome.ans");
+    Artwork legacy;
+    if(auto samples=std::getenv("AX_SAMPLES"))legacy=readArtwork(fs::path(samples)/"welcome.ans");
+    else legacy.data="Welcome\033[22;1HReady";
     s.load(importGrid(legacy,80),"welcome.ans");pump();check(s.opt.rows==22,"legacy height");
     s.openFile(fs::absolute(argv[2]));pump();check(s.opt.rows==0&&s.opt.columns==79&&s.opt.rich&&s.opt.contrast==3,"photo separation");
     s.select4(previous);pump();check(s.opt.columns==79&&s.opt.contrast==3,"restore tab");

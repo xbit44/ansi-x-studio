@@ -267,8 +267,9 @@ Reset adjustments restores the sliders. Reapply a preset for its values.
 
 Help > Check for Updates checks GitHub only on request. Studio never
 downloads or installs an update automatically. There is no telemetry.
-The optional check uses curl in /usr/bin on Linux or /usr/local/bin on
-FreeBSD. An offline machine can still convert and export normally.
+The optional check uses curl in /usr/bin on Linux and macOS or
+/usr/local/bin on FreeBSD. An offline machine can still convert and
+export normally.
 
 Open a picture, choose ANSI-16 or ANSI-256 and pick a size. Auto rows
 use 8 x 16 cells. For Custom, enter the column count and row count.

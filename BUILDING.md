@@ -44,6 +44,20 @@ mkdir build/test-output
 (cd build/test-output && ../check --test ../../examples/nightwave-source.png)
 ```
 
+## Apple Silicon Macs
+
+Preview 5.2 uses the same CMake and GTK 3 path on macOS. Install the Xcode Command Line Tools and native [Homebrew](https://brew.sh/) under `/opt/homebrew` on an Apple Silicon Mac. Run the following from the source root in Terminal.
+
+```sh
+brew install gtk+3 cmake ninja pkgconf
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+cp -R docs examples licenses build/
+./build/ansi-x build/examples/nightwave-source.png
+```
+
+Use a dedicated writable folder for this portable executable. The GUI needs an active desktop session. To reproduce the experimental archive from a clean checkout of this revision on macOS 15, run `bash tools/mac52.sh package` followed by `bash tools/mac52.sh test`. The test uses the public examples and synthesized blink data. It writes its output under `build/`. The downloadable executable depends on Homebrew GTK 3 and has no Developer ID signature or notarization.
+
 ## Offline help
 
 For a local test, copy the complete `docs` and `examples` directories beside the executable. Include `licenses`, the platform README and the license in a portable package. The Wiki works from local files. Python is needed only to refresh or check the index during development.

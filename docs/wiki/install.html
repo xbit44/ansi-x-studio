@@ -61,6 +61,14 @@ cd "$HOME/ansi-x-52"
 ./ansi-x</pre>
 <p>Studio supplies its icon while running. For a desktop launcher, select the included <code>ansi-x.png</code> as the icon and the full path to <code>ansi-x</code> as the command. Your file manager may show a generic symbol for the executable itself.</p>
 <p>The filename is lowercase. Both builds need GTK 3 and GdkPixbuf loaders. The Linux build targets Ubuntu 22.04 with glibc 2.35 or newer. The FreeBSD build was made on GhostBSD. Check the packaged README.txt for your runtime. PNG and JPEG are good first choices. Other image types depend on the installed loaders. A plain SSH session without a graphical display cannot show Studio.</p>
+<h2>macOS on Apple Silicon (experimental)</h2>
+<p>Use the macOS arm64 archive on an Apple Silicon Mac running macOS 15 or later. It needs native Homebrew under <code>/opt/homebrew</code>. In Terminal, run <code>brew install gtk+3</code> once. From the directory containing your download, extract Studio to a new writable folder.</p>
+<pre>mkdir "$HOME/ansi-x-52-mac"
+tar -xzf ANSI-X-Studio-Preview5.2-macOS-arm64.tar.gz -C "$HOME/ansi-x-52-mac"
+cd "$HOME/ansi-x-52-mac"
+./ansi-x examples/nightwave-source.png</pre>
+<p>Next time, run <code>./ansi-x</code> from the same directory. Use File &gt; Open or pass a filename in Terminal. This portable version has no .app bundle, Dock drop or Finder Open With support. Use Control for keyboard shortcuts. Your Mac may use Fn with the function keys.</p>
+<p>The executable has an ad hoc signature. It has no Apple Developer ID signature or notarization. macOS may block downloaded software. If that happens, see the source build instructions in BUILDING.md on GitHub.</p>
 <h2>Check the installation</h2>
 <p>Open <strong>Help &gt; ANSI-X Studio Wiki</strong>. It opens the local guide in your browser. Choose <strong>File &gt; Open Example</strong>, open <code>switchboard.ans</code> and use 80 columns if asked. Press Ctrl+T. You should see a menu with a striped emblem and a directory. <a href="tutorials.html">Try the prompt test</a>.</p>
 <h2>Upgrade without losing work</h2>
@@ -68,8 +76,8 @@ cd "$HOME/ansi-x-52"
 <li>Save any open tabs as embedded projects. Restore unsaved work in the old version first. Close Studio and keep a copy of its folder, including <code>recovery</code>, your presets and any linked sources.</li>
 <li>Extract the new version into its own folder. Start with the new defaults. Keep the old executable and Wiki together in their original folder.</li>
 <li>Open a copy of a project and save the upgraded copy under a new name. Reopen it and check the layers, colors, width and blink. Keep the older file for older versions of Studio.</li></ol>
-<p>Windows stores window placement and preferences in <code>ANSI-X.ini</code>. Linux and FreeBSD use <code>ansi-x.ini</code> for conversion preferences. Look beside the app for <code>workspace.axkeys</code> and <code>preferences.ax5</code> after changing settings. Use Ctrl+J to transfer a keyboard profile. To move a portable installation, close Studio and copy the whole folder. Keep linked source files available.</p>
-<p><strong>Help &gt; Check for Updates</strong> checks GitHub only when requested. It requires internet access and curl on Linux and FreeBSD. <a href="projects.html">Recover a project</a>.</p>
+<p>Windows stores window placement and preferences in <code>ANSI-X.ini</code>. Linux, FreeBSD and macOS use <code>ansi-x.ini</code> for conversion preferences. Look beside the app for <code>workspace.axkeys</code> and <code>preferences.ax5</code> after changing settings. Use Ctrl+J to transfer a keyboard profile. To move a portable installation, close Studio and copy the whole folder. Keep linked source files available.</p>
+<p><strong>Help &gt; Check for Updates</strong> checks GitHub only when requested. It requires internet access and curl on Linux, FreeBSD and macOS. <a href="projects.html">Recover a project</a>.</p>
 <footer><a href="index.html">Start here</a> · <a href="glossary.html">Glossary</a> · <a href="#guide">Back to top</a></footer>
 </article>
 </main>
