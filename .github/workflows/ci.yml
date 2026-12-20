@@ -2,7 +2,7 @@ name: ANSI-X Studio CI
 
 on:
   push:
-    branches: [main, codex/ci-smoke]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 

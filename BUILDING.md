@@ -71,6 +71,18 @@ python3 tools/wiki_index.py --check
 
 On Windows use `py -3` in place of `python3`. Include the resulting `docs/wiki/topics.js` with the guides. Check offline search, the Help menu and contextual help in each extracted package.
 
+## Automated smoke tests
+
+[ANSI-X Studio CI](https://github.com/xbit44/ansi-x-studio/actions/workflows/ci.yml) runs on pull requests and pushes to main. To test a branch manually, open that workflow, choose **Run workflow** and select the branch. The README badge tracks main.
+
+- Windows x86 and x64 build separately, open Nightwave in Studio and run `checks.exe`.
+- Linux x64 and FreeBSD amd64 launch Studio and run the GTK controls under Xvfb. FreeBSD runs in a guest VM on a Linux runner.
+- macOS arm64 uses the portable copy and GTK tests described above.
+
+Each job checks the offline Wiki, converts Nightwave, tests editing, enhancement and Terminal Preview, and verifies 24 ANSI files against the checked-in examples. The final job compares SHA-256 hashes for 180 ANSI exports, 180 cell grids and 72 image conversions across the five builds. If the comparison fails, look for the differing filenames in the job log. The output lists are available as workflow artifacts for seven days.
+
+CI does not publish releases. Keep the separate in-house tests, including visual checks and testing the final downloads.
+
 ## Manual check
 
 Choose **Split** and drag the divider. Crop a region, apply it, undo it and check the preview. Use **Export Both**, then display the two files in a CP437 ANSI viewer with the same number of columns as the artwork.
