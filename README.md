@@ -6,7 +6,7 @@ Turn a picture into a BBS welcome screen, touch up a classic ANSI menu or draw a
 
 [Public downloads](https://github.com/xbit44/ansi-x-studio/releases/tag/v0.1-preview.5.2) · [Walkthroughs](docs/tutorials/README.md) · [Guide](docs/README.md) · [Build from source](BUILDING.md) · [Report a problem](https://github.com/xbit44/ansi-x-studio/issues)
 
-![Nightwave in Split view with the original sunset and the ANSI-16 result](docs/screenshots/workspace.png)
+![ANSI-X Studio Preview 5.2 in Split view showing the original castle and the knight converted to 80 × 49 ANSI-256 artwork](.github/images/knight.png)
 
 ## Start here
 
