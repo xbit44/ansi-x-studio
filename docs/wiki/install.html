@@ -61,7 +61,7 @@ cd "$HOME/ansi-x-52"
 ./ansi-x</pre>
 <p>Studio supplies its icon while running. For a desktop launcher, select the included <code>ansi-x.png</code> as the icon and the full path to <code>ansi-x</code> as the command. Your file manager may show a generic symbol for the executable itself.</p>
 <p>The filename is lowercase. Both builds need GTK 3 and GdkPixbuf loaders. The Linux build targets Ubuntu 22.04 with glibc 2.35 or newer. The FreeBSD build was made on GhostBSD. Check the packaged README.txt for your runtime. PNG and JPEG are good first choices. Other image types depend on the installed loaders. A plain SSH session without a graphical display cannot show Studio.</p>
-<h2>macOS on Apple Silicon (experimental)</h2>
+<h2>macOS on Apple Silicon</h2>
 <p>Use the macOS arm64 archive on an Apple Silicon Mac running macOS 15 or later. It needs native Homebrew under <code>/opt/homebrew</code>. In Terminal, run <code>brew install gtk+3</code> once. From the directory containing your download, extract Studio to a new writable folder.</p>
 <pre>mkdir "$HOME/ansi-x-52-mac"
 tar -xzf ANSI-X-Studio-Preview5.2-macOS-arm64.tar.gz -C "$HOME/ansi-x-52-mac"

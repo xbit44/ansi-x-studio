@@ -1,5 +1,5 @@
-Experimental Apple Silicon build for macOS 15 or later
-------------------------------------------------------
+Apple Silicon build for macOS 15 or later
+-----------------------------------------
 Use an Apple Silicon Mac with native Homebrew in /opt/homebrew.
 Install GTK 3 once in Terminal with the following command.
 
