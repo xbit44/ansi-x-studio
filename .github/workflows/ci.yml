@@ -1,0 +1,106 @@
+name: ANSI-X Studio CI
+
+on:
+  push:
+    branches: [main, codex/ci-smoke]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studio-ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: Windows-x86
+            runner: windows-2022
+            arch: Win32
+          - target: Windows-x64
+            runner: windows-2022
+            arch: x64
+          - target: Linux-x64
+            runner: ubuntu-24.04
+          - target: FreeBSD-amd64
+            runner: ubuntu-24.04
+          - target: macOS-arm64
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check offline Wiki search and links
+        run: python3 tools/wiki_index.py --check
+
+      - name: Build and test Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tools/ci/windows.ps1 -Arch ${{ matrix.arch }}
+
+      - name: Build and test Linux
+        if: matrix.target == 'Linux-x64'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-3-dev ninja-build xvfb fonts-dejavu-core
+          sh tools/ci/gtk.sh
+
+      - name: Build and test inside FreeBSD
+        if: matrix.target == 'FreeBSD-amd64'
+        uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
+        with:
+          release: '15.1'
+          arch: amd64
+          prepare: |
+            set -e
+            pkg install -y cmake ninja pkgconf gtk3 xorg-vfbserver dejavu python3
+          run: |
+            set -e
+            uname -a
+            test "$(uname -s)-$(uname -m)" = FreeBSD-amd64
+            sh tools/ci/gtk.sh
+
+      - name: Build and test the Apple Silicon portable copy
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
+          HOMEBREW_NO_AUTO_UPDATE: 1
+        run: |
+          sw_vers
+          test "$(uname -m)" = arm64
+          test "$(brew --prefix)" = /opt/homebrew
+          brew install gtk+3 ninja pkgconf
+          bash tools/mac52.sh package
+          bash tools/mac52.sh test
+
+      - name: Verify examples and hash test outputs
+        run: python3 tools/ci/outputs.py record
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: outputs-${{ matrix.target }}
+          path: build/outputs.json
+          if-no-files-found: error
+          retention-days: 7
+
+  compare:
+    name: Compare all five builds
+    needs: smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: outputs-*
+          path: build/results
+      - run: python3 tools/ci/outputs.py compare

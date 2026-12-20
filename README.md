@@ -1,5 +1,7 @@
 # ANSI-X Studio
 
+[![ANSI-X Studio CI](https://github.com/xbit44/ansi-x-studio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xbit44/ansi-x-studio/actions/workflows/ci.yml)
+
 ## Public Preview 5.2
 
 Turn a picture into a BBS welcome screen, touch up a classic ANSI menu or draw a new one. Check what a caller will see before you put it on your board.
