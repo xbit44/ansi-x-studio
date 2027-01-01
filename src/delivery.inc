@@ -36,7 +36,7 @@ string ansiBytes(const Frame& frame,const Delivery& d,vector<size_t>* ends=nullp
     if(ice)raw+="\033[?33h";
     if(d.clear)raw+="\033[2J";
     if(d.home)raw+="\033[H";
-    int fg=7,bg=0;bool blinking=false;
+    int fg=frame.rich==True24?-1:7,bg=frame.rich==True24?-1:0;bool blinking=false;
     raw.reserve(frame.cells.size()*4);
     for(int y=0;y<frame.h;y++){
         if(y&&frame.w<80)raw+="\r\n";
@@ -46,7 +46,33 @@ string ansiBytes(const Frame& frame,const Delivery& d,vector<size_t>* ends=nullp
             bool ink=ch!=32||blink,paper=ch!=219||blink;
             string seq;
             auto code=[&](int v){if(!seq.empty())seq+=';';seq+=to_string(v);};
-            if(frame.rich){
+            if(frame.rich==True24&&d.mixed){
+                // Keep indexed ANSI attributes distinct from literal RGB, including
+                // RGB values which happen to equal a classic palette color.
+                const bool changeFg=!d.optimize||fg!=f,changeBg=!d.optimize||bg!=b;
+                auto bright=[](int v){return v>=8&&v<16;};
+                if(changeFg){
+                    if(bright(fg)!=bright(f))code(bright(f)?1:22);
+                    if(f<16)code(30+ansiOrder[f&7]);
+                }
+                if(changeBg&&b<16)code((b<8?40:100)+ansiOrder[b&7]);
+                if(blink!=blinking)code(blink?5:25);
+                if(!seq.empty()){raw+="\033["+seq+'m';seq.clear();}
+                auto ct=[&](int plane,int value){
+                    auto p=palette(value,true);
+                    raw+="\033["+to_string(plane)+";"+to_string(p>>16)+";"+
+                         to_string((p>>8)&255)+";"+to_string(p&255)+"t";
+                };
+                if(changeFg&&f>=16)ct(1,f);
+                if(changeBg&&b>=16)ct(0,b);
+                fg=f;bg=b;blinking=blink;
+            }else if(frame.rich==True24){
+                auto rgb=[&](int key,int value){
+                    auto p=palette(value,true);code(key);code(2);code(p>>16);code((p>>8)&255);code(p&255);
+                };
+                if(!d.optimize||fg!=f){rgb(38,f);fg=f;}
+                if(!d.optimize||bg!=b){rgb(48,b);bg=b;}
+            }else if(frame.rich){
                 if(!d.optimize||(ink&&fg!=f)){code(38);code(5);code(f);fg=f;}
                 if(!d.optimize||(paper&&bg!=b)){code(48);code(5);code(b);bg=b;}
             }else{
@@ -117,12 +143,12 @@ void chunk(string& file,const char* type,const string& data){
 string pngBytes(const Frame& f){
     string png="\x89PNG\r\n\x1a\n",header,colors,z="\x78\x01";
     auto& im=f.bitmap;
-    big(header,im.w);big(header,im.h);header.append("\x08\x03\0\0\0",5);
+    big(header,im.w);big(header,im.h);header.append(f.rich==True24?"\x08\x02\0\0\0":"\x08\x03\0\0\0",5);
     chunk(png,"IHDR",header);
     for(int i=0;i<(f.rich?256:16);i++){
         auto p=palette(i,f.rich);colors+=char(p>>16);colors+=char(p>>8);colors+=char(p);
     }
-    chunk(png,"PLTE",colors);
+    if(f.rich!=True24)chunk(png,"PLTE",colors);
     const int cw=im.w/f.w,ch=im.h/f.h;
     unsigned a=1,b=0;
     string part;
@@ -137,7 +163,9 @@ string pngBytes(const Frame& f){
         emit(0);
         for(int x=0;x<im.w;x++){
             auto c=f.cells[(y/ch)*f.w+x/cw];
-            emit(mark(c.ch,x%cw,y%ch,cw,ch)?c.fg:c.bg);
+            int color=mark(c.ch,x%cw,y%ch,cw,ch)?c.fg:c.bg;
+            if(f.rich==True24){auto p=palette(color,true);emit(uint8_t(p>>16));emit(uint8_t(p>>8));emit(uint8_t(p));}
+            else emit(uint8_t(color));
         }
     }
     size_t n=part.size();z+='\1';z+=char(n);z+=char(n>>8);z+=char(~n);z+=char((~n)>>8);z+=part;
@@ -171,7 +199,7 @@ void paintTerminal52(Frame& f,int font){
     }
 }
 string capture52(const Frame& f){return pngBytes(f);}
-string encode(const Frame& frame){return ansiBytes(frame,Delivery{});}
+string encode(const Frame& frame,bool mixed){Delivery d;d.mixed=mixed;return ansiBytes(frame,d);}
 string deliver(const Image& src,Options o,const Delivery& d){
     d.validate();
     o.ice=d.format==IceANSI||d.format==RawBIN||((d.format==PicturePNG||d.format==PlainASCII)&&o.ice);

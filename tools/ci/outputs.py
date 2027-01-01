@@ -20,7 +20,7 @@ def record():
     hashes = {}
     for folder, pattern, count in (("gallery", "*.ans", 180),
                                    ("gallery", "*.cells", 180),
-                                   ("quality", "*.ans", 72)):
+                                   ("quality", "*.ans", 108)):
         files = sorted((CHECKS / folder).glob(pattern))
         if len(files) != count:
             raise SystemExit(f"{folder}/{pattern}: expected {count} files, found {len(files)}")
@@ -29,6 +29,12 @@ def record():
             if not data:
                 raise SystemExit(f"Empty file: {path}")
             hashes[path.relative_to(CHECKS).as_posix()] = hashlib.sha256(data).hexdigest()
+    mixed = CHECKS / "cterm-mixed.ans"
+    data = mixed.read_bytes()
+    for code in (b"\x1b[1;255;0;32t", b"\x1b[0;3;9;127t", b"1;31"):
+        if code not in data:
+            raise SystemExit(f"Missing color code {code!r} in {mixed}")
+    hashes[mixed.name] = hashlib.sha256(data).hexdigest()
     (BUILD / "outputs.json").write_text(json.dumps(hashes, indent=2), encoding="ascii")
     print(f"Verified 24 example files and hashed {len(hashes)} outputs")
 
@@ -37,7 +43,7 @@ def compare():
     def read(target):
         path = BUILD / "results" / ("outputs-" + target) / "outputs.json"
         data = json.loads(path.read_text(encoding="ascii"))
-        if len(data) != 432:
+        if len(data) != 469:
             raise SystemExit(f"Incomplete results for {target}")
         return data
 

@@ -18,10 +18,10 @@ inline void run(fs::path p){
     ofstream(p/"skip.ans")<<"@CLS@";
     ofstream(p/"Enhanced"/"top-256.ans")<<"keep";
     TestDesk::Desk5 d;d.directory=p;d.folder=p/"Enhanced";d.gather();d.plan();
-    require4(d.files.size()==2&&d.conflicts>=1&&d.excluded==2);
+    require4(d.files.size()==2&&d.conflicts>=1&&d.excluded==3);
     d.recursive=true;d.gather();d.plan();require4(d.files.size()==3);
-    d.start();d.worker.join();require4(d.processed==6&&read4(p/"top.clr")=="Menu");
-    require4(fs::exists(p/"Enhanced"/"set"/"inner-256.ans")&&read4(p/"Enhanced"/"top-256.ans")=="keep");
+    d.start();d.worker.join();require4(d.processed==9&&read4(p/"top.clr")=="Menu");
+    require4(fs::exists(p/"Enhanced"/"set"/"inner-24bit.ans")&&fs::exists(p/"Enhanced"/"set"/"inner-256.ans")&&read4(p/"Enhanced"/"top-256.ans")=="keep");
     d.plan();d.start();d.worker.join();require4(!d.saved&&d.report.size()>32);
 }
 }}

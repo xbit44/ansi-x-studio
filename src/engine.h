@@ -8,6 +8,22 @@
 
 namespace ax {
 using Pixel=uint32_t; // 0xAARRGGBB, straight alpha on input
+// Keep palette indices distinct from direct RGB, including RGB black.
+inline constexpr int True24=2, rgbTag=0x1000000;
+inline constexpr int direct(int r,int g,int b){return rgbTag|(r<<16)|(g<<8)|b;}
+inline constexpr int colorsFor(int mode,int classic=16){return mode==True24?rgbTag:mode?256:classic;}
+inline constexpr const char* formatName(int mode){return mode==True24?"24-Bit":mode?"ANSI-256":"ANSI-16";}
+inline std::string hexColor(Pixel value){
+    std::string out="#000000";
+    for(int i=6;i>0;--i,value>>=4)out[i]="0123456789ABCDEF"[value&15];
+    return out;
+}
+inline int parseHex(std::string str){
+    if(!str.empty()&&str.front()=='#')str.erase(0,1);
+    if(str.size()!=6||str.find_first_not_of("0123456789abcdefABCDEF")!=std::string::npos)
+        return -1;
+    return rgbTag|std::stoi(str,nullptr,16);
+}
 struct ArtworkGrid;
 struct Image {
     std::shared_ptr<const ArtworkGrid> original;
@@ -39,11 +55,11 @@ struct Options {
     std::shared_ptr<const Layers> layers;
     bool visible=true;
     int swatches=0;
-    std::vector<unsigned char> favorites;
+    std::vector<int> favorites;
     int columns=80, rows=0;
     Fit fit=Contain;
     Box crop{};
-    bool rich=false,ice=false;
+    int rich=0;bool ice=false;
     int preset=Auto,style=Adaptive,pattern=Automatic,font=0,custom=0;
     int strength=55,guard=65,flatness=50;
     int detail=0,gamma=0,warmth=0,shadows=0,highlights=0;
@@ -55,18 +71,18 @@ struct Frame;
 void comparison(Frame&,const Image&,const Options&,bool colors,bool draft=false,
                 const std::atomic<unsigned>* ticket=nullptr,unsigned id=0);
 struct Geometry { int w,h; double x,y,sx,sy; Box area; };
-struct Cell {uint8_t ch,fg,bg;bool blink=false;};
+struct Cell {uint8_t ch;int fg,bg;bool blink=false;};
 struct ArtworkGrid {
     int w=0,h=0;
-    bool rich=false,ice=false;
+    int rich=0;bool ice=false;
     std::vector<Cell> cells;
 };
 struct Frame {
     int w=0,h=0;
-    bool rich=false;
+    int rich=0;
     std::vector<Cell> cells;
     Image bitmap,hidden;
-    int used=0,alternateUsed=0;
+    int used=0,alternateUsed=0,counts[3]={};
     const Image& display(bool off) const {return off&&hidden.w?hidden:bitmap;}
 };
 bool glyph(int ch,int x,int y);
@@ -79,7 +95,9 @@ inline constexpr const char* outputTitles[]={"ANSI (current colors)","iCE (brigh
 inline constexpr const char* profileTitles[]={"BBS Display","Art Pack","Custom"};
 inline constexpr const char* extensions[]={".ans",".ans",".asc",".bin",".png",".clr"};
 inline constexpr const char* exportLabels[]={"Export ANSI","Export iCE","Export ASCII","Export BIN","Export PNG","Export CLR"};
+inline constexpr char mixedHint[]="Use SyncTERM t codes for RGB and classic ANSI for 16-color cells. Applies to 24-Bit exports, including Export All and Batch.";
 struct Delivery {
+    bool mixed=false; // Local output preference, never loaded from project data.
     int format=CurrentANSI,profile=0;
     bool optimize=true,sauce=false,clear=false,home=false,ask=false;
     std::string title,author,group,suffix="-256";
@@ -110,7 +128,7 @@ struct Playback52 {
 Playback52 playback52(const Image&,Options,Delivery);
 void paintTerminal52(Frame&,int font);
 std::string capture52(const Frame&);
-std::string encode(const Frame&);
+std::string encode(const Frame&,bool mixed=false);
 std::string deliver(const Image&, Options, const Delivery&);
 std::filesystem::path pairedPath(const std::filesystem::path&,const Delivery&);
 void validateTarget(const std::filesystem::path&,const std::filesystem::path&,int,

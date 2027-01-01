@@ -57,7 +57,8 @@ inline const Layer* activeLayer(const Options& o,const Geometry& g){
     auto it=o.layers->grids.find(gridKey(g));
     return it==o.layers->grids.end()?nullptr:it->second.get();
 }
-inline uint8_t mappedInk(uint8_t n,int limit){
+inline int mappedInk(int n,int limit){
+    if(limit==rgbTag)return n;
     if(n<limit)return n;
     auto color=palette(n,true);
     int best=INT_MAX;uint8_t which=0;
@@ -73,8 +74,8 @@ inline uint8_t mappedInk(uint8_t n,int limit){
 }
 inline void applyPatch(Cell& c,const Patch& p,const Options& o){
     if(p.mask&1)c.ch=p.cell.ch;
-    if(p.mask&2)c.fg=mappedInk(p.cell.fg,o.rich?256:16);
-    if(p.mask&4)c.bg=mappedInk(p.cell.bg,o.rich?256:o.ice?16:8);
+    if(p.mask&2)c.fg=mappedInk(p.cell.fg,colorsFor(o.rich));
+    if(p.mask&4)c.bg=mappedInk(p.cell.bg,colorsFor(o.rich,o.ice?16:8));
     if(p.mask&8)c.blink=p.cell.blink&&!o.ice;
 }
 inline void putLayer(Options& o,const GridKey& key,Layer cells){

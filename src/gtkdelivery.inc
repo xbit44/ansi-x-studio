@@ -41,6 +41,8 @@
         for(auto flag:flags)connectSignal(flag,"toggled",G_CALLBACK(+[](W w,W p){
             if(gtk_widget_has_focus(w))gtk_combo_box_set_active(GTK_COMBO_BOX(p),2);
         }),profile);
+        W mixed=check("SyncTERM mixed 24-Bit colors",pref5.mixed);
+        gtk_widget_set_tooltip_text(mixed,mixedHint);
         W name=field("Title",output.title,35),author=field("Author",output.author,20),group=field("Group",output.group,20);
         W naming=list("Picture exports",pictureNames52,pref5.picture.mode);
         W custom=field("Custom name",pref5.picture.custom,80);
@@ -51,22 +53,23 @@
             gtk_widget_set_sensitive(entry,gtk_combo_box_get_active(GTK_COMBO_BOX(w))==2);
         }),custom);
         add(nullptr,gtk_separator_new(GTK_ORIENTATION_HORIZONTAL));
-        add(nullptr,gtk_label_new("Export Both always writes ANSI-16 and ANSI-256."));
+        add(nullptr,gtk_label_new("Export All writes ANSI-16, ANSI-256 and 24-Bit."));
         W suffix=field("256 suffix",output.suffix,32);
-        W prompt=check("Choose a separate path for the ANSI-256 file",output.ask);
+        add(nullptr,gtk_label_new("24-Bit adds -24bit in the same folder."));
         gtk_dialog_set_default_response(GTK_DIALOG(dlg),GTK_RESPONSE_ACCEPT);
         gtk_widget_show_all(dlg);
         while(gtk_dialog_run(GTK_DIALOG(dlg))==GTK_RESPONSE_ACCEPT){
             Delivery d;
             d.format=gtk_combo_box_get_active(GTK_COMBO_BOX(type));d.profile=gtk_combo_box_get_active(GTK_COMBO_BOX(profile));
             auto on=[](W w){return gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(w));};
-            d.optimize=on(flags[0]);d.clear=on(flags[1]);d.home=on(flags[2]);d.sauce=on(flags[3]);d.ask=on(prompt);
+            d.optimize=on(flags[0]);d.clear=on(flags[1]);d.home=on(flags[2]);d.sauce=on(flags[3]);
             if(!d.optimize||d.clear||d.home||d.sauce!=(d.profile==1))d.profile=2;
             d.title=gtk_entry_get_text(GTK_ENTRY(name));d.author=gtk_entry_get_text(GTK_ENTRY(author));
             d.group=gtk_entry_get_text(GTK_ENTRY(group));d.suffix=gtk_entry_get_text(GTK_ENTRY(suffix));
             try{
                 d.validate();
                 pref5.picture.set(gtk_combo_box_get_active(GTK_COMBO_BOX(naming)),gtk_entry_get_text(GTK_ENTRY(custom)));
+                pref5.mixed=on(mixed);
                 saveSettings5();
             }
             catch(exception& e){
@@ -113,12 +116,12 @@
             d.output.title=art.title;d.output.author=art.author;d.output.group=art.group;d.output.sauce=art.sauce;add4(move(d));
         }catch(exception& e){message(e.what());}
     }
-    void choose(bool save,bool both=false){
+    void choose(bool save,bool allFormats=false){
         if(save&&(!src.w||(cropping&&crop.w)||!frame.w||pending)){message("Open artwork and finish the crop before exporting.");return;}
         auto d=output;
-        if(both)d.format=CurrentANSI;
-        auto pick=[&](string suggested,fs::path folder,bool second)->fs::path{
-            W dialog=gtk_file_chooser_dialog_new(second?"Export ANSI-256":save?"Export artwork":"Open image",GTK_WINDOW(win),
+        if(allFormats)d.format=CurrentANSI;
+        auto pick=[&](string suggested,fs::path folder)->fs::path{
+            W dialog=gtk_file_chooser_dialog_new(allFormats?"Export All":save?"Export artwork":"Open image",GTK_WINDOW(win),
                 save?GTK_FILE_CHOOSER_ACTION_SAVE:GTK_FILE_CHOOSER_ACTION_OPEN,
                 "Cancel",GTK_RESPONSE_CANCEL,save?"Save":"Open",GTK_RESPONSE_ACCEPT,nullptr);
             auto chooser=GTK_FILE_CHOOSER(dialog);
@@ -142,36 +145,16 @@
             return path;
         };
         try{
-            string initial=pref5.picture.suggest(file,d,opt.rich,both,bool(src.original)).string();
+            string initial=pref5.picture.suggest(file,d,opt.rich,allFormats,bool(src.original)).string();
             if(save&&risk5(d.format))return;
             auto dir=file.parent_path();
-            if(save&&enhanced5(opt)){auto name=pref5.suggest(file,opt.rich&&!both,extensions[d.format]);initial=name.filename().string();dir=name.parent_path();}
-            auto path=pick(initial,dir,false);
+            if(save&&enhanced5(opt)){auto name=pref5.suggest(file,allFormats?0:opt.rich,extensions[d.format]);initial=name.filename().string();dir=name.parent_path();}
+            auto path=pick(initial,dir);
             if(path.empty())return;
             if(!save){openFile(path);return;}
-            validateTarget(path,file,d.format);
-            auto second=second5(path,d,file);
-            if(both){
-                if(d.ask)second=pick(second.filename().string(),second.parent_path(),true);
-                if(second.empty())return;
-                validateTarget(second,file,CurrentANSI,path);
-            }
-            bool a=fs::exists(path),b=both&&fs::exists(second);
-            if(a||b){
-                auto msg=gtk_message_dialog_new(GTK_WINDOW(win),GTK_DIALOG_MODAL,GTK_MESSAGE_QUESTION,GTK_BUTTONS_YES_NO,
-                    "Replace existing output?\n%s", (path.string()+(both?"\n"+second.string():"")).c_str());
-                gtk_dialog_set_default_response(GTK_DIALOG(msg),GTK_RESPONSE_NO);
-                auto answer=gtk_dialog_run(GTK_DIALOG(msg));gtk_widget_destroy(msg);
-                if(answer!=GTK_RESPONSE_YES)return;
-            }
-            auto o=opt;if(both)o.rich=false;
-            auto first=deliver(src,o,d);string extra;
-            if(both){o.rich=true;extra=deliver(src,o,d);}
-            writeWithBackup(path,first,store4);if(enhanced5(opt))remember5(path);
-            if(both){
-                try{writeWithBackup(second,extra,store4);}
-                catch(...){throw runtime_error("ANSI-16 saved. Could not save ANSI-256. Check the destination.");}
-            }
-            message("Saved "+path.string()+(both?" and "+second.filename().string():""));
+        if(!exportArtwork(src,opt,d,pref5,file,path,enhanced5(opt),allFormats,store4,
+                [&](const string& msg){return ask4(msg);} ))return;
+        if(enhanced5(opt))remember5(path);
+        message(allFormats?"Saved ANSI-16, ANSI-256 and 24-Bit artwork.":"Saved "+path.string());
         }catch(exception& e){message(e.what());}
     }

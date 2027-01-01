@@ -1,4 +1,4 @@
-# Building ANSI-X Studio Preview 5.2
+# Building ANSI-X Studio v1.0
 
 Use CMake 3.22 or later and a C++17 compiler. Run the commands from the root of a checkout or a source ZIP extracted into its own folder.
 
@@ -46,7 +46,7 @@ mkdir build/test-output
 
 ## Apple Silicon Macs
 
-Preview 5.2 uses the same CMake and GTK 3 path on macOS. Install the Xcode Command Line Tools and native [Homebrew](https://brew.sh/) under `/opt/homebrew` on an Apple Silicon Mac. Run the following from the source root in Terminal.
+Studio uses the same CMake and GTK 3 path on macOS. Install the Xcode Command Line Tools and native [Homebrew](https://brew.sh/) under `/opt/homebrew` on an Apple Silicon Mac. Run the following from the source root in Terminal.
 
 ```sh
 brew install gtk+3 cmake ninja pkgconf
@@ -56,7 +56,7 @@ cp -R docs examples licenses build/
 ./build/ansi-x build/examples/nightwave-source.png
 ```
 
-Use a dedicated writable folder for this portable executable. The GUI needs an active desktop session. To reproduce the Mac archive from a clean checkout of this revision on macOS 15, run `bash tools/mac52.sh package` followed by `bash tools/mac52.sh test`. The test uses the public examples and synthesized blink data. It opens the extracted Wiki in your default browser to check the Help menu and keyboard shortcuts. It writes its output under `build/`. The downloadable executable depends on Homebrew GTK 3 and has no Developer ID signature or notarization.
+Use a dedicated writable folder for this portable executable. The GUI needs an active desktop session. The Apple Silicon download is from Preview 5.2. The steps above build from source. The v1.0 downloads cover Windows, Linux and FreeBSD. The Apple Silicon CI job uses `bash tools/mac52.sh package` and `bash tools/mac52.sh test` to check a local Mac build.
 
 ## Offline help
 
@@ -79,10 +79,10 @@ On Windows use `py -3` in place of `python3`. Include the resulting `docs/wiki/t
 - Linux x64 and FreeBSD amd64 launch Studio and run the GTK controls under Xvfb. FreeBSD runs in a guest VM on a Linux runner.
 - macOS arm64 uses the portable copy and GTK tests described above.
 
-Each job checks the offline Wiki, converts Nightwave, tests editing, enhancement and Terminal Preview, and verifies 24 ANSI files against the checked-in examples. The final job compares SHA-256 hashes for 180 ANSI exports, 180 cell grids and 72 image conversions across the five builds. If the comparison fails, look for the differing filenames in the job log. The output lists are available as workflow artifacts for seven days.
+Each job checks the offline Wiki, converts Nightwave, tests editing, enhancement and Terminal Preview, and verifies 24 ANSI files against the checked-in examples. The final job compares SHA-256 hashes for 180 ANSI exports, 180 cell grids, 108 image conversions and one mixed SyncTERM screen across the five builds. If the comparison fails, look for the differing filenames in the job log. The output lists are available as workflow artifacts for seven days.
 
 CI does not publish releases. Keep the separate in-house tests, including visual checks and testing the final downloads.
 
 ## Manual check
 
-Choose **Split** and drag the divider. Crop a region, apply it, undo it and check the preview. Use **Export Both**, then display the two files in a CP437 ANSI viewer with the same number of columns as the artwork.
+Choose **Split** and drag the divider. Crop a region, apply it, undo it and check the preview. Use **Export All**, then display all three files in a CP437 ANSI viewer with the same number of columns as the artwork.

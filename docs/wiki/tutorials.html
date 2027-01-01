@@ -10,7 +10,7 @@
 </head>
 <body>
 <a class="skip" href="#guide">Skip to article</a>
-<header><a href="index.html">ANSI-X Studio</a><span>Offline Wiki</span><small>Preview 5.2</small></header>
+<header><a href="index.html">ANSI-X Studio</a><span>Offline Wiki</span><small>v1.0</small></header>
 <main>
 <nav aria-label="Wiki chapters">
 <input type="search" aria-label="Search Wiki" placeholder="Search the Wiki    /" autocomplete="off">
@@ -47,13 +47,14 @@
 </nav>
 <article id="guide">
 <h1>Four walkthroughs for your first screens</h1>
+<p>For a SyncTERM screen with both classic ANSI and RGB, try the <a href="output.html#mixed">mixed color walkthrough</a>.</p>
 <p>Open files with <strong>File &gt; Open Example</strong>. Save your results to a separate practice folder. Click any screenshot to see it at full size.</p>
 <h2>1. Make a welcome screen from a picture</h2>
 <ol>
 <li>Open <code>nightwave-source.png</code>. If the crop handles are showing, press Esc to use the full picture.</li>
 <li>Choose ANSI-16, 80 × Auto, Fit, Auto and Adaptive. Click Split. Drag the divider across the sun. The status bar should show <strong>80 × 25</strong>.</li>
-<li>Press Ctrl+D to compare the sky in the two palettes. Choose ANSI-256 as Output Format if your callers can use the extra shades.</li>
-<li>To leave a row for the board, choose 80 × 24 and check the edges. Press Ctrl+Shift+E and name the first file <code>sunset.ans</code>. With default naming, the second is <code>sunset-256.ans</code>.</li></ol>
+<li>Press Ctrl+D to compare the sky in all three formats. Choose ANSI-256 as Output Format if your callers can use the extra shades.</li>
+<li>To leave a row for the board, choose 80 × 24 and check the edges. Press Ctrl+Shift+E and accept <code>sunset.ans</code> for sunset.png. You also get <code>sunset-256.ans</code> and <code>sunset-24bit.ans</code>.</li></ol>
 <figure><a href="../screenshots/workspace.png"><img src="../screenshots/workspace.png" alt="Nightwave in Split at 80 by 25"></a><figcaption>Before saving room for a prompt, this picture uses the full screen.</figcaption></figure>
 <h2>2. Add color to an existing menu</h2>
 <ol>
@@ -67,7 +68,7 @@
 <li>Press Ctrl+N. Start at 80 × 25 in ANSI-16. Choose Box and drag a rectangle that stops short of the bottom and right edges.</li>
 <li>Choose Text, click inside and type ANSI-X. Choose Pencil. Under Apply Changes leave only Foreground on. Pick a different FG color and paint across the heading. The letters should stay in place.</li>
 <li>Press Ctrl+Z to undo the color change. Check <strong>79 / 80</strong> for stray marks and save an embedded project before adding more layers.</li></ol>
-<figure><a href="../screenshots/editor51.png"><img src="../screenshots/editor51.png" alt="A blank ANSI screen with a box and typed heading"></a><figcaption>Single-line borders leave the inside clear for your text.</figcaption></figure>
+<figure><a href="../screenshots/editor51.png"><img src="../screenshots/editor51.png" alt="A blank ANSI screen with a box and typed heading"></a><figcaption>Box borders leave the inside clear for your text.</figcaption></figure>
 <h2>4. Find the missing top row</h2>
 <ol>
 <li>Reopen the original <code>switchboard.ans</code>. Press Ctrl+T. Choose 80 × 25, VGA 8x16 and Instant.</li>

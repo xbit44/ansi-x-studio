@@ -40,7 +40,7 @@ inline bool releaseVersion(const std::string& tag,Version& version){
 inline std::string releaseStatus(const std::string& data){
     auto first=data.find_first_not_of(" \t\r\n"),last=data.find_last_not_of(" \t\r\n");
     if(first==std::string::npos||data[first]!='['||data[last]!=']')return updateError;
-    Version newest{},current{0,1,0,5,2};
+    Version newest{},current{1,0,1,0,0};
     std::string name;
     for(size_t pos=0;(pos=data.find("\"tag_name\"",pos))!=std::string::npos;){
         pos+=10;
@@ -54,14 +54,14 @@ inline std::string releaseStatus(const std::string& data){
     }
     if(name.empty())return updateError;
     return std::string(newest>current?"A newer release is available.":"No newer release is available.")+
-        "\n\nInstalled: Preview 5.2\nLatest on GitHub: "+name;
+        "\n\nInstalled: v1.0\nLatest on GitHub: "+name;
 }
 inline std::string checkRelease(){
     std::string data;
     char buffer[8192];
 #ifdef _WIN32
     struct Handle{HINTERNET h;~Handle(){if(h)WinHttpCloseHandle(h);}};
-    Handle client{WinHttpOpen(L"ANSI-X-Studio/0.1",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,nullptr,nullptr,0)};
+    Handle client{WinHttpOpen(L"ANSI-X-Studio/1.0",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,nullptr,nullptr,0)};
     if(!client.h||!WinHttpSetTimeouts(client.h,4000,5000,5000,8000))return updateError;
     Handle host{WinHttpConnect(client.h,L"api.github.com",INTERNET_DEFAULT_HTTPS_PORT,0)};
     if(!host.h)return updateError;
@@ -84,7 +84,7 @@ inline std::string checkRelease(){
 #else
     constexpr auto curl="/usr/bin/curl";
 #endif
-    std::string cmd=std::string(curl)+" -q -fsS --max-time 12 --max-filesize 2097152 -A ANSI-X-Studio/0.1 "
+    std::string cmd=std::string(curl)+" -q -fsS --max-time 12 --max-filesize 2097152 -A ANSI-X-Studio/1.0 "
         "'https://api.github.com/repos/xbit44/ansi-x-studio/releases?per_page=12' 2>/dev/null";
     auto stream=popen(cmd.c_str(),"r");
     if(!stream)return updateError;

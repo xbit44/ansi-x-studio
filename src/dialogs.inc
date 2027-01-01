@@ -44,7 +44,17 @@ INT_PTR CALLBACK outputDialog(HWND dlg,UINT msg,WPARAM wp,LPARAM lp){
         SendDlgItemMessageW(dlg,33,EM_SETLIMITTEXT,80,0);
         SetDlgItemTextW(dlg,33,wide(settings.picture.custom.c_str()).c_str());
         EnableWindow(GetDlgItem(dlg,33),index(32)==2);
-        select(21,d.format);select(22,d.profile);checks();CheckDlgButton(dlg,31,d.ask);
+        select(21,d.format);select(22,d.profile);checks();
+        CheckDlgButton(dlg,34,settings.mixed);
+        auto tip=CreateWindowExW(WS_EX_TOPMOST,TOOLTIPS_CLASSW,nullptr,WS_POPUP|TTS_ALWAYSTIP,
+            CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,dlg,nullptr,GetModuleHandleW(nullptr),nullptr);
+        if(tip){
+            static const wstring help=wide(mixedHint);
+            TOOLINFOW tool{};tool.cbSize=sizeof(tool);tool.uFlags=TTF_IDISHWND|TTF_SUBCLASS;
+            tool.hwnd=dlg;tool.uId=(UINT_PTR)GetDlgItem(dlg,34);tool.lpszText=const_cast<wchar_t*>(help.c_str());
+            SendMessageW(tip,TTM_SETMAXTIPWIDTH,0,370);
+            SendMessageW(tip,TTM_ADDTOOLW,0,(LPARAM)&tool);
+        }
         int i=27;
         for(auto s:{d.title,d.author,d.group,d.suffix}){
             SendDlgItemMessageW(dlg,i,EM_SETLIMITTEXT,i==27?35:i==30?32:20,0);
@@ -73,7 +83,8 @@ INT_PTR CALLBACK outputDialog(HWND dlg,UINT msg,WPARAM wp,LPARAM lp){
         d.optimize=IsDlgButtonChecked(dlg,23)!=0;d.clear=IsDlgButtonChecked(dlg,24)!=0;
         d.home=IsDlgButtonChecked(dlg,25)!=0;d.sauce=IsDlgButtonChecked(dlg,26)!=0;
         d.title=fieldText(27);d.author=fieldText(28);d.group=fieldText(29);
-        d.suffix=fieldText(30);d.ask=IsDlgButtonChecked(dlg,31)!=0;
+        d.suffix=fieldText(30);
+        settings.mixed=IsDlgButtonChecked(dlg,34)==BST_CHECKED;
         d.validate();
         wchar_t name[81]{};GetDlgItemTextW(dlg,33,name,81);
         settings.picture.set(index(32),fs::path(name).u8string());

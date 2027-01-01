@@ -30,7 +30,7 @@ inline std::string read4(const fs::path& file,size_t cap=256u<<20){
 struct Stream4 {
     std::string data;
     size_t pos=0;
-    bool reading=false;
+    bool reading=false,fullColor=false;
     Stream4()=default;
     explicit Stream4(std::string d):data(std::move(d)),reading(true){}
     void raw(void* p,size_t n){
@@ -51,8 +51,17 @@ struct Stream4 {
         auto val=expected;raw(val.data(),val.size());require4(val==expected);
     }
     void end(){require4(!reading||pos==data.size());}
+    void format(int& mode){num(mode,0,fullColor?True24:1);}
+    void color(int& value){
+        if(fullColor){
+            num(value,0,2*rgbTag-1);
+            require4(value<256||value>=rgbTag);
+        }else{
+            uint8_t index=uint8_t(value);raw(&index,1);value=index;
+        }
+    }
     void cell(Cell& c){
-        raw(&c.ch,1);raw(&c.fg,1);raw(&c.bg,1);flag(c.blink);
+        raw(&c.ch,1);color(c.fg);color(c.bg);flag(c.blink);
     }
     void options(Options& o,bool project){
         num(o.columns,1,320);num(o.rows,0,1000);
@@ -60,12 +69,12 @@ struct Stream4 {
             num(o.fit,0,3);flag(o.visible);
             for(int* v:{&o.crop.x,&o.crop.y,&o.crop.w,&o.crop.h})num(*v,0,48000000);
         }
-        flag(o.rich);flag(o.ice);num(o.preset,0,7);num(o.style,0,6);num(o.pattern,0,7);
+        format(o.rich);flag(o.ice);num(o.preset,0,7);num(o.style,0,6);num(o.pattern,0,7);
         num(o.font,0,4);num(o.custom,0,4);num(o.paper,0,0xffffff);
         for(auto& a:adjustments)num(o.*a.member,a.low,a.high);
         num(o.swatches,0,5);
         int n=count(o.favorites.size(),256);if(reading)o.favorites.resize(n);
-        raw(o.favorites.data(),n);
+        for(auto& v:o.favorites)color(v);
     }
     void delivery(Delivery& d){
         num(d.format,0,5);num(d.profile,0,2);
@@ -114,19 +123,22 @@ inline void effects5(Stream4& s,Options& o,bool preset=false){
         if(preset)a.area={};
         box5(s,a.area);
         s.flag(a.linked);s.flag(a.on);s.flag(a.combine);
-        for(auto& g:a.grade){
+        if(!s.fullColor&&s.reading)a.grade[2]=Grade{};
+        for(int m=0;m<(s.fullColor?3:2);++m){
+            auto& g=a.grade[m];
             s.num(g.look,0,8);
             for(int j=0;j<21;j++)s.num(g.k[j],j>0&&j<12?-100:0,j==13?7:j>=18?255:100);
             s.num(g.px,0,100);s.num(g.py,0,100);s.flag(g.shade);s.flag(g.light);s.flag(g.directional);
         }
     }
+    if(!s.fullColor&&s.reading)for(auto& a:e.stack)a.grade[2]=a.grade[1];
     if(preset)e.guards.clear();
     n=s.count(e.guards.size(),512);e.guards.resize(n);
     for(auto& a:e.guards){box5(s,a.area);s.num(a.mask,1,3);s.flag(a.protect);}
     n=s.count(e.maps.size(),256);e.maps.resize(n);
     for(auto& a:e.maps){
         if(preset)a.area={};
-        box5(s,a.area);s.num(a.parts,1,3);s.num(a.from,0,255);s.num(a.to,0,255);
+        box5(s,a.area);s.num(a.parts,1,3);if(s.fullColor){s.color(a.from);s.color(a.to);}else{s.num(a.from,0,255);s.num(a.to,0,255);}
         s.num(a.tolerance,0,100);s.flag(a.swap);
     }
     if(s.reading)o.effects=p;
@@ -148,7 +160,7 @@ inline void books51(Stream4& s,Options& o){
         if(base){
             auto g=std::make_shared<ArtworkGrid>();g->w=key[0];g->h=key[1];
             if(!s.reading)*g=*b.base;
-            s.flag(g->rich);s.flag(g->ice);g->cells.resize(len);
+            s.format(g->rich);s.flag(g->ice);g->cells.resize(len);
             for(auto& c:g->cells)s.cell(c);
             b.base=g;
         }
@@ -185,7 +197,7 @@ inline void collection5(Stream4& s,Options& o,bool modern=true){
     if(s.reading)o.variations=lib;
 }
 struct Page4 {
-    bool legacy=false,previous5=false,risky=false;
+    bool legacy=false,previous5=false,previous52=false,risky=false;
     fs::path enhancedCopy;
     Source image;
     fs::path path,project,recovery;
@@ -204,7 +216,7 @@ struct Page4 {
     std::shared_ptr<const Effects> savedEffects;
     std::shared_ptr<const Library5> savedVariations;
     std::string signature()const{
-        Stream4 s;auto o=opts;auto d=output;
+        Stream4 s;s.fullColor=true;auto o=opts;auto d=output;
         s.options(o,true);s.delivery(d);return s.data;
     }
     // An embedded recovery copy only has a display name, never a save destination.
@@ -216,18 +228,20 @@ struct Page4 {
     }
 };
 inline std::string presetBytes(Options o){
-    Stream4 s;s.magic("AXPRESET2");s.options(o,false);effects5(s,o,true);return std::move(s.data);
+    Stream4 s;s.fullColor=true;s.magic("AXPRESET3");s.options(o,false);effects5(s,o,true);return std::move(s.data);
 }
 inline Options fromPreset(const std::string& bytes,Options o){
     Stream4 s(bytes);bool old=s.data.substr(0,9)=="AXPRESET1";
-    s.magic(old?"AXPRESET1":"AXPRESET2");s.options(o,false);if(!old)effects5(s,o,true);s.end();return o;
+    s.fullColor=s.data.substr(0,9)=="AXPRESET3";s.magic(old?"AXPRESET1":s.fullColor?"AXPRESET3":"AXPRESET2");s.options(o,false);if(!old)effects5(s,o,true);s.end();return o;
 }
 inline void pageFields(Stream4& s,Page4& d){
     d.legacy=s.reading&&s.data.substr(0,8)=="AXP4.01\n";
     d.previous5=s.reading&&s.data.substr(0,8)=="AXP5.01\n";
-    if(s.reading&&!d.legacy&&!d.previous5&&s.data.substr(0,8)!="AXP5.10\n")
+    d.previous52=s.reading&&s.data.substr(0,8)=="AXP5.10\n";
+    s.fullColor=!d.legacy&&!d.previous5&&!d.previous52;
+    if(s.reading&&s.fullColor&&s.data.substr(0,8)!="AXP6.00\n")
         throw std::runtime_error("Unknown project version. Try a newer ANSI-X Studio or check the file.");
-    s.magic(d.legacy?"AXP4.01\n":d.previous5?"AXP5.01\n":"AXP5.10\n");s.flag(d.linked);s.options(d.opts,true);s.delivery(d.output);
+    s.magic(d.legacy?"AXP4.01\n":d.previous5?"AXP5.01\n":d.previous52?"AXP5.10\n":"AXP6.00\n");s.flag(d.linked);s.options(d.opts,true);s.delivery(d.output);
     s.layers(d.opts);if(!d.legacy){collection5(s,d.opts,!d.previous5);s.flag(d.risky);}s.flag(d.edit);s.flag(d.grid);s.flag(d.smooth);s.flag(d.advanced);
     s.num(d.mode,0,4);s.num(d.page,0,65535);
     for(double* v:{&d.zoom,&d.x,&d.y,&d.split}){
@@ -244,8 +258,8 @@ inline std::string projectBytes(Page4 d){
     int w=im.w,h=im.h;bool grid=bool(im.original);
     s.num(w,1,48000000);s.num(h,1,48000000);s.flag(grid);
     if(grid){
-        bool rich=im.original->rich,ice=im.original->ice;
-        s.flag(rich);s.flag(ice);
+        int rich=im.original->rich;bool ice=im.original->ice;
+        s.format(rich);s.flag(ice);
         if(!d.linked)for(auto c:im.original->cells)s.cell(c);
     }
     // Store the full-resolution decoded source, including alpha, independently of platform codecs.
@@ -257,12 +271,12 @@ inline std::string projectBytes(Page4 d){
 }
 template<class Loader> Page4 fromProject(std::string bytes,Loader load){
     Stream4 s(std::move(bytes));Page4 d;pageFields(s,d);
-    int w=0,h=0;bool grid=false,rich=false,ice=false;
+    int w=0,h=0;int rich=0;bool grid=false,ice=false;
     s.num(w,1,48000000);s.num(h,1,48000000);s.flag(grid);
     require4(int64_t(w)*h<=48000000);
     if(grid){
         require4(w%8==0&&h%16==0&&w<=2560&&h<=16000&&int64_t(w)*h<=12800000);
-        s.flag(rich);s.flag(ice);
+        s.format(rich);s.flag(ice);
     }
     if(d.linked){
         s.end();d.image=load(d.path,grid?w/8:0,ice,d.page);
@@ -294,17 +308,21 @@ template<class Writer> void writeWithBackup(const fs::path& file,const std::stri
     }
     write(file,data,exists);
 }
-struct BatchItem {fs::path input,dest;bool skip=false;};
+inline bool batchIncludes(int choice,int mode){
+    // Keep the old pair at position 2. The extra options follow it.
+    return choice==4 || (choice==2 ? mode<True24 : mode==(choice==3?True24:choice));
+}
+struct BatchItem {fs::path input,dest;bool skip=false;int mode=0;};
 inline std::vector<BatchItem> planBatch(const std::vector<fs::path>& inputs,const fs::path& dir,int mode){
     std::set<fs::path> seen;
     std::vector<BatchItem> list;
     for(auto& file:inputs){
-        for(int rich=0;rich<2;rich++){
-            if(mode!=2&&mode!=rich)continue;
-            auto name=file.stem();name+=rich?"-256.ans":".ans";
+        for(int rich=0;rich<3;rich++){
+            if(!batchIncludes(mode,rich))continue;
+            auto name=file.stem();name+=rich==True24?"-24bit.ans":rich?"-256.ans":".ans";
             fs::path dest=dir/name;
             bool skip=!seen.insert(dest).second||fs::exists(dest);
-            list.push_back({file,dest,skip});
+            list.push_back({file,dest,skip,rich});
         }
     }
     return list;

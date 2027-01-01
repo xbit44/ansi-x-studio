@@ -80,7 +80,7 @@ Image importGrid(const Artwork& art,int width){
         int work=0;
         auto budget=[&](int cost){if((work+=cost)>8000000)throw runtime_error("Too many cursor or erase operations for static artwork.");};
         auto cell=[&](uint8_t c){
-            uint8_t f=uint8_t(bold&&fg<8?fg+8:fg),b=uint8_t(ice&&attribute&&bg<8?bg+8:bg);
+            int f=bold&&fg<8?fg+8:fg,b=ice&&attribute&&bg<8?bg+8:bg;
             if(reverse)swap(f,b);
             return Cell{c,f,b,!ice&&attribute};
         };
@@ -105,11 +105,13 @@ Image importGrid(const Artwork& art,int width){
                 else if(v>=90&&v<=97)fg=ansiOrder[v-90]+8;
                 else if(v>=100&&v<=107)bg=ansiOrder[v-100]+8;
                 else if(v==38||v==48){
-                    if(i+2>=a.size()||a[i+1]!=5||a[i+2]>255)
-                        throw runtime_error("Use indexed ANSI-256 or ANSI-16 colors. True color is unsupported.");
-                    grid->rich=true;
-                    if(v==38){fg=a[i+2];bold=false;}else bg=a[i+2];
-                    i+=2;
+                    int value;
+                    if(i+4<a.size()&&a[i+1]==2&&a[i+2]<=255&&a[i+3]<=255&&a[i+4]<=255){
+                        value=direct(a[i+2],a[i+3],a[i+4]);grid->rich=True24;i+=4;
+                    }else if(i+2<a.size()&&a[i+1]==5&&a[i+2]<=255){
+                        value=a[i+2];if(!grid->rich)grid->rich=1;i+=2;
+                    }else throw runtime_error("Invalid ANSI color. Use 0 to 255 for each channel.");
+                    if(v==38){fg=value;bold=false;}else bg=value;
                 }else ignored=true;
             }
         };
@@ -126,15 +128,31 @@ Image importGrid(const Artwork& art,int width){
             bool priv=pos<data.size()&&data[pos]=='?';
             if(priv)++pos;
             vector<int> a(1);
+            // SGR also permits colon subparameters, with an optional RGB color-space field.
+            bool colon=false;
+            size_t params=pos;
+            size_t start=0;
+            auto finishGroup=[&]{
+                if(!colon)return;
+                size_t n=a.size()-start;
+                if((a[start]!=38&&a[start]!=48)||
+                   !((n==3&&a[start+1]==5) ||
+                     ((n==5||(n==6&&a[start+2]==0))&&a[start+1]==2)))
+                    throw runtime_error("Unsupported ANSI color group.");
+                if(n==6)a.erase(a.begin()+start+2);
+                colon=false;
+            };
             while(pos<data.size()){
                 char c=data[pos];
-                if(c==';')a.push_back(0);
+                if(c==';'){finishGroup();start=a.size();a.push_back(0);}
+                else if(c==':'){colon=true;a.push_back(0);}
                 else if(c>='0'&&c<='9')a.back()=10*a.back()+c-'0';
                 else break;
                 if(a.back()>100000||a.size()>64)throw runtime_error("Invalid ANSI parameter.");
                 ++pos;
             }
             if(pos==data.size())throw runtime_error("Incomplete ANSI control sequence.");
+            finishGroup();
             char op=data[pos++];
             int d=max(1,a[0]);
             if(priv){
@@ -145,6 +163,17 @@ Image importGrid(const Artwork& art,int width){
                     if(ice)grid->ice=true;
                 }
                 if(op!='h'&&op!='l')throw runtime_error("Unsupported private control sequence.");
+                continue;
+            }
+            if(op=='t'){
+                // CT24BC only. Other CSI t commands can be window operations.
+                auto fields=data.substr(params,pos-params-1);
+                if(a.size()!=4||a[0]>1||a[1]>255||a[2]>255||a[3]>255||
+                   fields.empty()||fields.front()==';'||fields.back()==';'||
+                   fields.find(";;")!=string::npos||fields.find(':')!=string::npos)
+                    throw runtime_error("Invalid SyncTERM color. Use 0 or 1 and three RGB values from 0 to 255.");
+                (a[0]?fg:bg)=direct(a[1],a[2],a[3]);
+                grid->rich=True24;
                 continue;
             }
             if(op=='m'){sgr(a);continue;}
@@ -179,6 +208,7 @@ Image importGrid(const Artwork& art,int width){
         if(art.height>grid->h&&width==art.width)grow(art.height-1);
     }
     // A stream may change modes. Preserve any actual blinking cells.
+    if(grid->rich==True24)grid->ice=false;
     if(any_of(cells.begin(),cells.end(),[](Cell c){return c.blink;}))grid->ice=false;
     if(!grid->h)throw runtime_error("No visible artwork found.");
     Image im;

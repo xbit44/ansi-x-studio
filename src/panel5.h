@@ -24,19 +24,20 @@ struct PictureName52 {
         }
         mode=choice;
     }
-    fs::path suggest(const fs::path& source,const Delivery& d,bool rich,bool both,bool artwork=false)const{
-        if(artwork)return std::string("ansi-x")+(d.format==CurrentANSI&&rich&&!both?"-256":"")+extensions[d.format];
+    fs::path suggest(const fs::path& source,const Delivery& d,int rich,bool allFormats,bool artwork=false)const{
+        if(artwork&&allFormats&&!source.empty())return fs::u8path(source.stem().u8string()+"-copy.ans");
+        if(artwork)return std::string("ansi-x")+(d.format==CurrentANSI&&rich&&!allFormats?(rich==True24?"-24bit":"-256"):"")+extensions[d.format];
         auto stem=mode==2?custom:mode==0?source.stem().u8string():"";
         if(stem.empty()||stem=="."||stem=="..")stem="ansi-x";
-        if(d.format==CurrentANSI&&rich&&!both)stem+=d.suffix;
+        if(d.format==CurrentANSI&&rich&&!allFormats)stem+=rich==True24?"-24bit":d.suffix;
         if(d.format==PicturePNG)stem+="-preview";
         return fs::u8path(stem+extensions[d.format]);
     }
 };
-struct ExportSettings52 { Delivery output; PictureName52 picture; };
+struct ExportSettings52 { Delivery output; PictureName52 picture; bool mixed=false; };
 struct FilePrefs5 {
     PictureName52 picture;
-    bool dos=false,remember=false,autoEdit=true,warn=true;
+    bool mixed=false,dos=false,remember=false,autoEdit=true,warn=true;
     std::string suffix="-enhanced",richSuffix="-256";
     fs::path folder;
     int favorites=0;
@@ -46,6 +47,7 @@ struct FilePrefs5 {
         s.str(suffix,32);s.str(richSuffix,32);s.num(favorites,0,511);
         auto path=folder.u8string();s.str(path,32768);
         s.num(picture.mode,0,2);s.str(picture.custom,160);
+        if(mixed)s.flag(mixed);
         return s.data;
     }
     void read(std::string data){
@@ -60,24 +62,85 @@ struct FilePrefs5 {
             if(!custom.empty()||mode==2)picture.set(2,custom);
             picture.mode=mode;
         }
+        mixed=false;
+        if(s.pos<s.data.size())s.flag(mixed);
         s.end();
         Delivery tmp;tmp.suffix=suffix;tmp.validate();tmp.suffix=richSuffix;tmp.validate();
     }
-    fs::path suggest(fs::path source,bool rich,std::string ext)const{
+    fs::path suggest(fs::path source,int rich,std::string ext)const{
         auto name=source.stem().u8string();if(name.empty())name="ansi-x";
         bool raw=ext==".axp"||ext==".png";
         auto dir=remember&&fs::is_directory(folder)?folder:source.parent_path();
         if(dos){
             std::string s;for(unsigned char c:name)if(c<128&&std::isalnum(c))s+=char(std::toupper(c));
-            name=(s.empty()?"ANSIX":s.substr(0,6))+(raw?"":rich?"FX":"EN");
+            name=(s.empty()?"ANSIX":s.substr(0,6))+(raw?"":rich==True24?"24":rich?"FX":"EN");
             for(auto& c:ext)c=char(std::toupper(uint8_t(c)));
-        }else if(!raw)name+=rich?richSuffix:suffix;
+        }else if(!raw)name+=rich==True24?"-24bit":rich?richSuffix:suffix;
         auto result=dir/fs::u8path(name+ext);
         if(result==source||(fs::exists(result)&&fs::exists(source)&&fs::equivalent(source,result)))
             result=dir/fs::u8path((dos?name.substr(0,6)+"X2":name+"-copy")+ext);
         return result;
     }
 };
+// The first path is the user's choice. All siblings stay in its folder.
+inline std::vector<fs::path> exportPaths(const fs::path& first,const fs::path& source,
+        Delivery d,const FilePrefs5& prefs,bool enhanced,bool allFormats){
+    std::vector<fs::path> paths{first};
+    if(!allFormats)return paths;
+    if(enhanced&&first.filename()==prefs.suggest(source,0,".ans").filename()){
+        for(int mode:{1,2})paths.push_back(first.parent_path()/prefs.suggest(source,mode,".ans").filename());
+    }else{
+        if(enhanced)d.suffix=prefs.richSuffix;
+        paths.push_back(pairedPath(first,d));
+        d.suffix="-24bit";
+        paths.push_back(pairedPath(first,d));
+    }
+    return paths;
+}
+
+template<class Writer,class Confirm>
+bool exportArtwork(const Image& image,Options opt,Delivery d,const FilePrefs5& prefs,
+        const fs::path& source,const fs::path& first,bool enhanced,bool allFormats,Writer write,Confirm confirm){
+    if(allFormats)d.format=CurrentANSI;
+    d.mixed=prefs.mixed;
+    d.validate();
+    const auto paths=exportPaths(first,source,d,prefs,enhanced,allFormats);
+    std::string existing;
+    std::vector<bool> replace;
+    for(size_t i=0;i<paths.size();++i){
+        const auto& path=paths[i];
+        validateTarget(path,source,d.format);
+        for(size_t j=0;j<i;++j)validateTarget(path,source,d.format,paths[j]);
+        if(fs::is_symlink(path))throw std::runtime_error("Choose a filename that is not a link.");
+        replace.push_back(fs::exists(path));
+        if(replace.back()){
+            auto backup=path;backup+=".bak";
+            if(fs::is_symlink(backup)||(fs::exists(backup)&&(!fs::is_regular_file(backup)||
+                 (!source.empty()&&fs::exists(source)&&fs::equivalent(source,backup)))))
+                throw std::runtime_error("Cannot safely back up "+path.filename().u8string()+". Choose another name.");
+            existing+="\n"+path.u8string();
+        }
+    }
+    if(!existing.empty()&&!confirm("Replace existing artwork?\n"+existing))return false;
+
+    // Finish every conversion before touching the first file.
+    std::vector<std::string> bytes;
+    for(size_t i=0;i<paths.size();++i){
+        if(allFormats)opt.rich=int(i);
+        bytes.push_back(deliver(image,opt,d));
+    }
+    for(size_t i=0;i<paths.size();++i){
+        try{
+            if(replace[i])writeWithBackup(paths[i],bytes[i],write);
+            else write(paths[i],bytes[i],false);
+        }catch(const std::exception& e){
+            if(!i)throw;
+            throw std::runtime_error("Saved "+std::to_string(i)+" of "+std::to_string(paths.size())+
+                " files. Could not save "+paths[i].filename().u8string()+". "+e.what());
+        }
+    }
+    return true;
+}
 inline std::string size5(size_t bytes){
     return bytes<1024?std::to_string(bytes)+" B":std::to_string(bytes/1024)+"."+std::to_string(bytes%1024*10/1024)+" KB";
 }
@@ -162,7 +225,7 @@ struct Panel5 {
         }
         if(vid>=0&&vid<int(lib.items.size()))a=lib.items[vid].options;
         left=convert(image,a);right=convert(image,b);
-        auto count=[](const Frame& f)->size_t{try{return encode(f).size();}catch(...){return 0;}};
+        auto count=[&](const Frame& f)->size_t{try{return encode(f,prefs.mixed).size();}catch(...){return 0;}};
         auto plain=version(1);
         auto clean=convert(image,plain);
         before=count(clean);
@@ -215,10 +278,10 @@ struct Panel5 {
         };
         auto& l=layer();auto& g=grade();auto& k=g.k;
         s.rect(0,0,width,48,s.bar);
-        s.text(12,11,154,26,"ENHANCE COLORS",s.cyan);
-        btn(178,11,82,1,"ANSI-16",!opt.rich);btn(262,11,90,2,"ANSI-256",opt.rich);
-        btn(358,11,85,3,l.linked?"Linked":"Unlinked",l.linked);
-        btn(450,11,97,4,"Copy across");
+        s.text(12,11,136,26,"ENHANCE COLORS",s.cyan);
+        btn(150,11,71,1,"ANSI-16",!opt.rich);btn(223,11,76,2,"ANSI-256",opt.rich==1);btn(301,11,66,189,"24-Bit",opt.rich==True24);
+        btn(372,11,78,3,l.linked?"Linked":"Unlinked",l.linked);
+        btn(452,11,97,4,"Copy across");
         btn(555,11,110,5,scope?"Selection":"Whole screen",scope);
         btn(side+4,11,110,6,"Gallery",tab==0);
         btn(side+119,11,118,7,"Replace Colors",tab==5);
@@ -324,11 +387,14 @@ struct Panel5 {
             row(150,"Previous","Next");row(152,"Add rule","Remove rule");
             row(154,"Foreground","Background",m.parts&1,m.parts&2);
             row(156,"Pick on artwork","Swap ink and paper",eye,m.swap);
-            slider(21,m.from,"From",0,255);slider(22,m.to,"To",0,255);
+            if(opt.rich==True24||m.from>=rgbTag||m.to>=rgbTag){
+                row(190,"From "+hexColor(palette(m.from,true)),"To "+hexColor(palette(m.to,true)));
+                line("Click a color value and enter six HEX digits.");
+            }else{slider(21,m.from,"From",0,255);slider(22,m.to,"To",0,255);}
             s.rect(side+157,y,80,20,palette(m.from,true));s.rect(side+257,y,80,20,palette(m.to,true));y+=26;
             slider(23,m.tolerance,"Tolerance");
             row(158,"Highlight matches","Clear all rules",overlay==4);
-            line("Zero tolerance matches the exact index.");
+            line(opt.rich==True24?"Zero tolerance matches exact RGB.":"Zero tolerance matches the exact index.");
             line("Use Protect to allow changes to text.");
             line("Save a preset below to reuse the scheme.");
         }else if(tab==6){
@@ -383,6 +449,11 @@ struct Panel5 {
             if(!input.empty()){
                 if(field==30){fx.tokens=input=="-"?"":input;}
                 else if(field==35){name=input;}
+                else if(field==36||field==37){
+                    int color=parseHex(input);if(color<0)throw 0;
+                    ensureMap();auto& rule=fx.maps[focusMap];
+                    (field==36?rule.from:rule.to)=color;
+                }
                 else if(field==33||field==34){
                     Delivery test;test.suffix=input;test.validate();
                     (field==33?prefs.suffix:prefs.richSuffix)=input;
@@ -453,11 +524,11 @@ struct Panel5 {
         if(id>=150&&id<=159)ensureMap();
         if(id>=174&&id<=183&&lib.items.empty())return;
         switch(id){
-        case 1:case 2:opt.rich=id==2;if(opt.rich)opt.ice=false;break;
+        case 1:case 2:case 189:opt.rich=id==189?True24:int(id==2);if(opt.rich)opt.ice=false;break;
         case 3:
-            if(l.linked){l.grade[1]=l.grade[0];l.linked=false;}
+            if(l.linked){l.grade[2]=l.grade[1]=l.grade[0];l.linked=false;}
             else{l.grade[0]=g;l.linked=true;}break;
-        case 4:l.grade[!opt.rich]=g;note="Settings copied to the other palette.";break;
+        case 4:for(auto& target:l.grade)target=g;note="Settings copied to all formats.";break;
         case 5:
             if(!hasSelection){note="Use Select in Edit to mark a region first.";break;}
             scope=!scope;
@@ -550,6 +621,7 @@ struct Panel5 {
         case 180:lib.items.erase(lib.items.begin()+variation);vid=-1;variation=0;break;
         case 183:action(176);vid=lookCompare=-1;compareA=0;splitMode=1;break;
         case 181:case 182:case 184:case 185:case 186:sync();external(id,*this);break;
+        case 190:case 191:begin(36+id-190,"HEX color (#RRGGBB)");break;
         case 188:sync();accepted=closed=true;break;
         }
     }

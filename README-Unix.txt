@@ -1,4 +1,4 @@
-ANSI-X Studio | Public Preview 5.2 | @PLATFORM@
+ANSI-X Studio | v1.0 | @PLATFORM@
 ==================================================
 
 Extract the entire tar.gz into a dedicated directory. From a graphical
@@ -38,8 +38,35 @@ margins. An opaque picture that fills the whole screen looks the same.
 Try nightwave-source.png at 80 x 50 with Framing set to Fit to see it.
 The Fit button above the canvas controls zoom only.
 
-Public Preview 5.2
--------------------
+New in v1.0
+-----------
+Open a photo and click 24-Bit beside ANSI-256, or use Format in the
+Conversion panel. Press Ctrl+D to compare all three at once. Export
+saves the selected format. Use a TrueColor terminal for the RGB file.
+
+Open a static CP437 ANSI screen with RGB colors and Studio selects
+24-Bit automatically. Switch formats and back to compare. In Edit,
+select FG or BG, then choose RGB / HEX to enter an exact color.
+Use Terminal Preview to check how a smaller palette affects the art.
+
+Batch > Export All makes welcome.ans, welcome-256.ans and
+welcome-24bit.ans from welcome.png. Choose 16 + 256 for the indexed pair.
+RGB files can be larger and take longer
+to display at low speeds. Test a copy on your board first.
+
+New in v1.0 - SyncTERM mixed 24-Bit colors
+Press Ctrl+Shift+S, check SyncTERM mixed 24-Bit colors and click Apply.
+Classic ANSI colors and RGB can share one file. Studio writes SyncTERM
+t codes for RGB. Leave it off for standard TrueColor output. Studio
+reads both kinds automatically. This local setting also applies to
+24-Bit files in Export All and Batch. Save a separate ANSI-16 copy
+for older terminals. Thanks to Digital Man for suggesting this option.
+
+Keep older projects and presets. Save v1.0 copies under new names.
+Earlier previews cannot read AXP6.00 or AXPRESET3.
+
+Terminal Preview
+----------------
 Press Ctrl+T for Terminal Preview. Choose a caller screen size, then
 try Prompt and Compatibility check. Play 9600 shows the screen arriving
 over a simulated line. F11 hides the controls. Esc returns to the window.
@@ -55,19 +82,19 @@ with 79 / 80. Look under Advanced for artwork layers. Save an embedded
 project to keep the layers. An ANSI export contains the visible result.
 
 Output Format chooses a palette. A 12-color menu may still use only
-12 colors in ANSI-256. Compare Formats (Ctrl+D) shows both counts.
+12 colors in ANSI-256. Compare Formats (Ctrl+D) shows all three counts.
 To add shades choose Enhance (Ctrl+M). Ctrl+J opens keyboard profiles.
 Classic ANSI shows the F-key strip. Use Ctrl+F1 for Edit help
 in Classic ANSI or Custom.
 Read docs/wiki/workbench.html for text, fills, canvas and layer tools.
 
 Try File > Open Example and choose switchboard.ans. Select 80 columns.
-Click Enhance and try Neon. Compare ANSI-16 and ANSI-256.
+Click Enhance and try Neon. Compare ANSI-16, ANSI-256 and 24-Bit.
 Choose Apply to update this tab or Cancel to leave it alone.
 Ctrl+H opens Replace Colors. Batch also offers ANSI Enhancement.
 The first enhanced save suggests a copy. Use a project to retain
 regional effects and variations. Keep older projects and presets.
-Save upgrades under new names. Older releases cannot read AXP5.10.
+Save upgrades under new names. Older releases cannot read AXP6.00.
 Enhancement preferences live in preferences.ax5 beside the program.
 
 Read Help > ANSI-X Studio Wiki or open docs/wiki/index.html offline.
@@ -137,7 +164,7 @@ Batch
 -----
 Click Batch. Choose Pictures, a Destination, color mode, dimensions and a
 preset. Review the list before selecting Convert. Existing files are skipped.
-Export Both uses .ans and -256.ans. Cancellation keeps completed files.
+Export All is the default. Cancel keeps files already written.
 Batch works independently of open tabs and reports saved, skipped and
 failed counts. Check the destination before using the results on a board.
 
@@ -181,12 +208,12 @@ not preserve original control codes, comments or timing. Use a new name.
 
 Export settings
 ---------------
-Click Settings beside Export Both, use File > Export settings or press
+Click Settings beside Export All, use File > Export settings or press
 Ctrl+Shift+S. Choose Output and Profile, then Apply. Ctrl+E exports that
 format. Settings apply to this session. Opening static artwork resets
 Output to ANSI or iCE and reads the title, author and group.
 
-  ANSI    Use the ANSI-16 or ANSI-256 toolbar button, then save .ans.
+  ANSI    Use the ANSI-16, ANSI-256 or 24-Bit toolbar button, then save .ans.
   CLR     Choose Spitfire ANSI to save a .clr display. For original
           Spitfire, choose ANSI-16 first.
   iCE     Use bright backgrounds on a compatible viewer. Save .ans
@@ -206,7 +233,7 @@ BIN with SAUCE needs an even width. For 79 columns use BIN without
 SAUCE or choose ANSI. Open headerless BIN at its original width.
 
 Picture exports use the source name. For 8086.png the suggestions
-are 8086.ans and 8086-256.ans. Edit either suggestion before saving.
+are 8086.ans, 8086-256.ans and 8086-24bit.ans. Edit the name as needed.
 To change future suggestions, open Settings > Picture exports. Choose
 Source filename, ANSI-X filename (ansi-x) or Custom filename. Enter
 just the custom name, without a folder or extension, then click Apply.
@@ -214,11 +241,14 @@ Studio remembers this choice locally. Unnamed sources use ansi-x in
 Source filename mode. PNG previews add -preview. Enhanced artwork
 and batch exports have separate naming rules.
 
-Export Both (Ctrl+Shift+E) always produces two .ans files. Studio
-renders the two color modes independently. The first filename is for
-ANSI-16. The default second file uses -256 in the same folder. Change
-the suffix or choose a separate path to get a second Save dialog.
-Cancel either dialog before writing to leave both files untouched.
+Export All (Ctrl+Shift+E) suggests the picture name. Choose a folder
+and accept the name or change it once. By default, welcome.png gives
+you welcome.ans, welcome-256.ans and welcome-24bit.ans. Settings lets
+you change the picture name and the 256 suffix. All three versions
+use ANSI, even if Ctrl+E is set to another file type.
+Studio lists existing outputs together. Choose No to cancel the set
+or Yes to replace those files with a verified .bak for each one.
+To save the editable project, use Ctrl+S.
 Keep the source and output files separate. Export before closing.
 
 Choosing a preset resets tone, blocks and dithering. It keeps your crop,
@@ -238,9 +268,9 @@ lets you restrict the direction of splits and the use of shade characters.
 Compare
 -------
 Side by side shows the framed original on the left and the current ANSI
-on the right. The Compare Formats view shows ANSI-16 on the left and ANSI-256
-on the right. View also lists these choices. Format still controls which
-file you export. Neither view combines the two pictures in the .ans.
+on the right. Compare Formats shows ANSI-16 on the left, ANSI-256 in
+the middle and 24-Bit on the right. View also lists these choices. Format still controls which
+file you export. Neither view combines the pictures in the .ans.
 Return to ANSI or Split for the cell grid and numbered rulers.
 
 Advanced
@@ -267,11 +297,10 @@ Reset adjustments restores the sliders. Reapply a preset for its values.
 
 Help > Check for Updates checks GitHub only on request. Studio never
 downloads or installs an update automatically. There is no telemetry.
-The optional check uses curl in /usr/bin on Linux and macOS or
-/usr/local/bin on FreeBSD. An offline machine can still convert and
-export normally.
+The optional check uses curl in /usr/bin on Linux or /usr/local/bin on
+FreeBSD. An offline machine can still convert and export normally.
 
-Open a picture, choose ANSI-16 or ANSI-256 and pick a size. Auto rows
+Open a picture, choose ANSI-16, ANSI-256 or 24-Bit and pick a size. Auto rows
 use 8 x 16 cells. For Custom, enter the column count and row count.
 Zero rows selects Auto. Maximum 320 columns, 1000 rows or 100000 cells.
 Use images up to 48 megapixels. Use Fit to keep the entire picture,
@@ -300,8 +329,8 @@ Ctrl+Z and Ctrl+Y undo and redo conversion settings.
 
 Ctrl+O opens a picture. Ctrl+E suggests the picture name with the
 selected extension. Change the name as needed. Ctrl+Shift+E
-exports both. Choose the 16-color filename, for example welcome.ans.
-The second file is welcome-256.ans. Existing files require confirmation.
+exports all three. Accept welcome.ans to also get welcome-256.ans and
+welcome-24bit.ans. Existing files require confirmation.
 The source picture is unchanged.
 
 Default output contains CP437 blocks and ANSI color codes, no screen clear,

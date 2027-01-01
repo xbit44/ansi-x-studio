@@ -51,7 +51,7 @@ void drawOverlay4(Surface& s,double x,double y,double width4,double height4){
         auto c=f->cells[i];applyPatch(c,item.second,opt);
         if(brush.tool==Erase&&!brush.pasting){
             if(!brush.clear){s.border(l,t,int(ew)+1,int(eh)+1,0xffb05a);continue;}
-            c={32,7,mappedInk(brush.ink.bg,opt.rich?256:opt.ice?16:8)};
+            c={32,7,mappedInk(brush.ink.bg,colorsFor(opt.rich,opt.ice?16:8))};
         }
         s.character(l,t,int(ceil(ew)),int(ceil(eh)),c);
     }
@@ -98,6 +98,14 @@ bool up4(){
 void editorAction4(int id){
     auto f=frame4();if(!editing4||!f||id<0)return;
     auto& p=brush;p.clampTo(f->w,f->h);
+    if(id==17&&opt.rich==True24){
+        pickRGB(p.background?p.ink.bg:p.ink.fg);
+    }else if(id>=5000&&id<5032){
+        auto list=inks(opt,p,f);
+        int page=std::min(p.inkPage,std::max(0,(int(list.size())-1)/32));
+        if(page*32+id-5000<int(list.size()))(p.background?p.ink.bg:p.ink.fg)=list[page*32+id-5000];
+        id=0;
+    }
     if((id>=60&&id<=73)||id>=700){runAction51(id);return;}
     if(id>=1&&id<=8){
         auto r=p.selection;p.stop();p.tool=Brush(id-1);
@@ -115,7 +123,7 @@ void editorAction4(int id){
     if(id==26){
         history4();auto& list=opt.favorites;auto n=p.background?p.ink.bg:p.ink.fg;
         auto it=find(list.begin(),list.end(),n);
-        if(it==list.end())list.push_back(n);else list.erase(it);
+        if(it==list.end()){if(list.size()>=256){info4("Remove a favorite to add another.");return;}list.push_back(n);}else list.erase(it);
     }
     if(id==30||id==31)p.bank=(p.bank+(id==30?224:32))%256;
     if(id==32)p.bank=192;

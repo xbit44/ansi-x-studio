@@ -3,15 +3,33 @@ void comparison(Frame& frame,const Image& src,const Options& o,bool colors,bool 
                 const atomic<unsigned>* ticket,unsigned id){
     if(!frame.w)return;
     auto& image=frame.bitmap;
-    Image alternate,alternateOff;
     auto cancelled=[&]{return ticket&&ticket->load()!=id;};
-    if(colors){
-        Options other=o;other.rich=!o.rich;
-        auto second=convert(src,other,ticket,id,nullptr,draft);
-        frame.alternateUsed=second.used;alternate=std::move(second.bitmap);alternateOff=std::move(second.hidden);
-        if(!alternate.w||cancelled())return;
-    }
     const int w=image.w,h=image.h,gutter=12;
+    if(colors){
+        // Render one alternative at a time to limit peak bitmap memory.
+        Image all,hidden;
+        all.w=3*w+2*gutter;all.h=h;
+        all.pixels.resize(size_t(all.w)*h,0x191c21);
+        for(int m=0;m<3;++m){
+            if(cancelled())return;
+            Frame other;
+            if(m!=o.rich){
+                Options alt=o;alt.rich=m;if(m)alt.ice=false;
+                other=convert(src,alt,ticket,id,nullptr,draft);
+            }
+            const Frame& view=m==o.rich?frame:other;
+            if(cancelled()||!view.bitmap.w)return;
+            frame.counts[m]=view.used;
+            if(view.hidden.w&&!hidden.w)hidden=all;
+            for(int y=0;y<h;++y){
+                auto pos=y*all.w+m*(w+gutter);
+                copy_n(&view.bitmap.pixels[y*w],w,&all.pixels[pos]);
+                if(hidden.w)copy_n(&view.display(true).pixels[y*w],w,&hidden.pixels[pos]);
+            }
+        }
+        frame.alternateUsed=frame.counts[!o.rich];
+        image=std::move(all);frame.hidden=std::move(hidden);return;
+    }
     Image pair;
     pair.w=w*2+gutter;pair.h=h;
     pair.pixels.resize(size_t(pair.w)*h,0x191c21);
@@ -20,11 +38,7 @@ void comparison(Frame& frame,const Image& src,const Options& o,bool colors,bool 
         if(cancelled())return;
         Pixel* row=&pair.pixels[y*pair.w];
         auto here=&image.pixels[y*w];
-        if(colors){
-            auto other=&alternate.pixels[y*w];
-            copy_n(o.rich?other:here,w,row);
-            copy_n(o.rich?here:other,w,row+w+gutter);
-        }else{
+        {
             int v=int(floor(g.y+(y+.5)*4*g.h*g.sy/h));
             for(int x=0;x<w;x++){
                 int u=int(floor(g.x+(x+.5)*2*g.w*g.sx/w));
@@ -37,14 +51,13 @@ void comparison(Frame& frame,const Image& src,const Options& o,bool colors,bool 
             copy_n(here,w,row+w+gutter);
         }
     }
-    if(frame.hidden.w||alternateOff.w){
+    if(frame.hidden.w){
         Image off=pair;
         auto copyHalf=[&](const Image& phase,int offset){
             if(phase.w)for(int y=0;y<h;++y)
                 copy_n(&phase.pixels[y*w],w,&off.pixels[y*off.w+offset]);
         };
-        copyHalf(frame.hidden,colors&&!o.rich?0:w+gutter);
-        copyHalf(alternateOff,o.rich?0:w+gutter);
+        copyHalf(frame.hidden,w+gutter);
         frame.hidden=std::move(off);
     }
     image=std::move(pair);

@@ -229,7 +229,8 @@ template<class P> void run5(P& p){
 #endif
 
 void terminal52(){
-    Terminal52 p(image4(),opt,output,pages[current4].risky);
+    auto previewOutput=output;previewOutput.mixed=pref5.mixed;
+    Terminal52 p(image4(),opt,previewOutput,pages[current4].risky);
     p.help=[&]{wiki5("terminal");};
     p.save=[&](const string& png){
         auto path=pick4("Save terminal capture","png",true,{},p.owner);
@@ -255,7 +256,7 @@ void tools5(int start){
         }
         auto f=pick4("Export variation as ANSI","ans",true);
         if(f.empty())return;
-        Delivery prefs;
+        Delivery prefs;prefs.mixed=pref5.mixed;
         int n=0;
         for(int i=0;i<int(a.lib.items.size());++i){
             if(cmd==181&&i!=a.variation)continue;
@@ -289,9 +290,3 @@ void example5(){
 #endif
 }
 void remember5(const fs::path& f){if(pref5.remember){pref5.folder=f.parent_path();saveSettings5();}}
-fs::path second5(fs::path dest,Delivery d,fs::path source){
-    if(!enhanced5(opt))return pairedPath(dest,d);
-    auto first=pref5.suggest(source,false,".ans");
-    if(dest.filename()==first.filename())return dest.parent_path()/pref5.suggest(source,true,".ans").filename();
-    d.suffix=pref5.richSuffix;return pairedPath(dest,d);
-}

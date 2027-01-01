@@ -1,4 +1,5 @@
 #include <climits>
+#include <unordered_set>
 #include <fstream>
 #include <ctime>
 #include <cctype>
@@ -16,6 +17,7 @@ constexpr Pixel dos[]={0,0xaa,0xaa00,0xaaaa,0xaa0000,0xaa00aa,0xaa5500,0xaaaaaa,
     0x555555,0x5555ff,0x55ff55,0x55ffff,0xff5555,0xff55ff,0xffff55,0xffffff};
 constexpr int cube[]={0,95,135,175,215,255};
 Pixel palette(int n,bool rich) {
+    if(n>=rgbTag)return Pixel(n&0xffffff);
     if(!rich || n<16) return dos[n&15];
     if(n>=232) return (8+(n-232)*10)*0x010101;
     n-=16;
@@ -65,7 +67,7 @@ int distance2(RGB a,RGB b){
 }
 int level(int x){return x<48?0:min(5,(x-35)/40);}
 struct Matcher {
-    bool rich,ice,horizontal,vertical,shades;
+    int rich;bool ice,horizontal,vertical,shades;
     int texture;
     RGB ink[256]{};
     explicit Matcher(const Options& o):rich(o.rich),ice(o.ice){
@@ -75,6 +77,21 @@ struct Matcher {
                (o.style==CustomBlock&&(o.custom<=1||o.custom==4));
         texture=o.style==SoftShade?1:o.style==RetroBlend?2:0;
         for(int n=0;n<256;n++) ink[n]=unpack(palette(n,rich));
+    }
+    // Fit direct colors to the sampled halves without going through a palette.
+    Cell directCell(RGB a,RGB b,RGB c,RGB d)const{
+        auto pack=[](RGB v){return direct(v.r,v.g,v.b);};
+        RGB mean=(a+b+c+d)/4;
+        Cell result{219,pack(mean),rgbTag};
+        int best=distance2(a,mean)+distance2(b,mean)+distance2(c,mean)+distance2(d,mean);
+        auto split=[&](RGB x,RGB y,RGB z,RGB w,uint8_t ch){
+            RGB ink1=(x+y)/2,ink2=(z+w)/2;
+            int cost=distance2(x,ink1)+distance2(y,ink1)+distance2(z,ink2)+distance2(w,ink2);
+            if(cost<best){result={ch,pack(ink1),pack(ink2)};best=cost;}
+        };
+        if(horizontal)split(a,b,c,d,223);
+        if(vertical)split(a,c,b,d,221);
+        return result;
     }
     int nearest(RGB c,bool background=false)const{
         if(rich){
@@ -259,6 +276,11 @@ static void paintEdits(Frame& f,const Geometry& geo,const Options& o){
 static void touch(Frame& f,const Geometry& geo,const Options& o){
     paintEdits(f,geo,o);
     // Count the visible phase only, with duplicate palette RGB values folded.
+    if(f.rich==True24){
+        std::unordered_set<Pixel> unique;
+        for(auto p:f.bitmap.pixels)unique.insert(p);
+        f.used=int(unique.size());return;
+    }
     bool seen[256]={};
     const int w=f.bitmap.w/f.w,h=f.bitmap.h/f.h;
     for(auto c:f.cells){
@@ -291,7 +313,9 @@ Frame convert(const Image& src,const Options& o,const atomic<unsigned>* ticket,u
        o.fit!=Manual && o.preset==Auto && o.style==Adaptive && o.pattern==Automatic &&
        !o.brightness&&!o.contrast&&!o.saturation&&!o.detail&&!o.warmth&&!o.gamma&&!o.shadows&&!o.highlights){
         out.cells=src.original->cells;
-        auto mapColor=[&](int v,bool bg)->uint8_t{
+        auto mapColor=[&](int v,bool bg)->int{
+            if(o.rich==True24)return v;
+            if(v>=rgbTag)return mappedInk(v,colorsFor(o.rich,bg&&!o.ice?8:16));
             if(o.rich==src.original->rich&&(o.rich||!bg||o.ice||!src.original->ice||v<8))return uint8_t(v);
             auto color=unpack(palette(v,src.original->rich));
             if(o.rich){
@@ -328,7 +352,7 @@ Frame convert(const Image& src,const Options& o,const atomic<unsigned>* ticket,u
     ToneCurve curve(o);
     atomic<int> row=0,done=0;
     auto cancelled=[&]{return ticket&&ticket->load()!=id;};
-    const int pattern=patternFor(o);
+    const int pattern=o.rich==True24 && o.pattern==Automatic?Disabled:patternFor(o);
     const bool diffuse=pattern>=Floyd;
     const int pitch=2*out.w;
     auto sampleQuad=[&](int i,int j){
@@ -380,10 +404,11 @@ Frame convert(const Image& src,const Options& o,const atomic<unsigned>* ticket,u
                     }
                     a=limited(a+offset);b=limited(b+offset);c=limited(c+offset);d=limited(d+offset);
                 }
-                Cell cell=matcher.pick(a,b,c,d);
+                Cell cell=o.rich==True24?matcher.directCell(a,b,c,d):matcher.pick(a,b,c,d);
                 if(diffuse){
                     int amount=cell.ch==32?0:cell.ch==219?4:cell.ch<179?cell.ch-175:2;
-                    RGB actual=(matcher.ink[cell.fg]*amount+matcher.ink[cell.bg]*(4-amount))/4;
+                    auto ink=[&](int n){return o.rich==True24?unpack(palette(n,true)):matcher.ink[n];};
+                    RGB actual=(ink(cell.fg)*amount+ink(cell.bg)*(4-amount))/4;
                     RGB e=(a+b+c+d)/4-actual;
                     auto send=[&](int dx,int dy,int weight){
                         int xx=x+dir*dx;

@@ -89,13 +89,7 @@ void storeFile(const fs::path& path,const string& data,bool replace){
     if(!ok||!replace)unlink(temp.c_str());
     if(!ok)throw runtime_error("Save failed. Check permissions, filename and free space.");
 }
-[[maybe_unused]] void savePair(fs::path path,const Image& image,Options o,bool both,bool replace=false){
-    if(both)o.rich=false;
-    string first=encode(convert(image,o)),second;
-    if(both){o.rich=true;second=encode(convert(image,o));}
-    storeFile(path,first,replace);
-    if(both)storeFile(path.parent_path()/(path.stem().string()+"-256.ans"),second,replace);
-}
+
 W box(bool vertical=false,int gap=6){return gtk_box_new(vertical?GTK_ORIENTATION_VERTICAL:GTK_ORIENTATION_HORIZONTAL,gap);}
 W pack(W row,W item,bool expand=false){
     gtk_box_pack_start(GTK_BOX(row),item,expand,TRUE,0);return item;
@@ -104,8 +98,8 @@ void connectSignal(W widget,const char* name,GCallback cb,void* data=nullptr){
     g_signal_connect_data(widget,name,cb,data,nullptr,GConnectFlags(0));
 }
 void cls(W w,const char* name){gtk_style_context_add_class(gtk_widget_get_style_context(w),name);}
-enum Command {Open=1,Undo,Redo,Original,Split,Ansi,PairView,ColorsView,Minus,Plus,FitView,Crop,Grid,Reset,Export,Both,
-    Hand,Full,Side,Actual,Small,Rich,Paste,Quit,Help,About,Apply,Cancel,Smart,Advanced,CheckUpdates,OutputMenu,BlockyView,SmoothView,Count};
+enum Command {Open=1,Undo,Redo,Original,Split,Ansi,PairView,ColorsView,Minus,Plus,FitView,Crop,Grid,Reset,Export,ExportAll,
+    Hand,Full,Side,Actual,Small,Rich,RGB24,Paste,Quit,Help,About,Apply,Cancel,Smart,Advanced,CheckUpdates,OutputMenu,BlockyView,SmoothView,Count};
 void active(W w,bool on){
     if(on)cls(w,"selected");
     else gtk_style_context_remove_class(gtk_widget_get_style_context(w),"selected");
@@ -169,14 +163,14 @@ struct Studio {
         active(editButton,editing4);active(convertButton,!editing4);
         gtk_widget_queue_draw(tabs4);gtk_widget_queue_draw(edPanel);
         for(int c=Original;c<=ColorsView;++c)active(controls[c],mode==c&&!cropping);
-        active(controls[Small],!opt.rich);active(controls[Rich],opt.rich);
+        active(controls[Small],!opt.rich);active(controls[Rich],opt.rich==1);active(controls[RGB24],opt.rich==True24);
         active(controls[Grid],grid);active(controls[Full],full);
         active(controls[Crop],cropping);active(controls[Hand],!cropping);
         active(controls[FitView],!zoom);
         gtk_widget_set_visible(cropBar,cropping);cropLabel();
         gtk_label_set_text(GTK_LABEL(navTitle),cropping?"Live crop preview":"Navigator");
-        gtk_button_set_label(GTK_BUTTON(controls[Export]),output.format==CurrentANSI?(opt.rich?"Export ANSI-256":"Export ANSI-16"):exportLabels[output.format]);
-        for(int c:{Export,Both})gtk_widget_set_sensitive(controls[c],frame.w&&(!cropping||!crop.w)&&!pending);
+        gtk_button_set_label(GTK_BUTTON(controls[Export]),output.format==CurrentANSI?(opt.rich==True24?"Export 24-Bit":opt.rich?"Export ANSI-256":"Export ANSI-16"):exportLabels[output.format]);
+        for(int c:{Export,ExportAll})gtk_widget_set_sensitive(controls[c],frame.w&&(!cropping||!crop.w)&&!pending);
         gtk_widget_set_sensitive(controls[Undo],cropping||!past.empty());
         gtk_widget_set_sensitive(controls[Redo],!future.empty());
     }
@@ -189,7 +183,7 @@ struct Studio {
                 comparison(frame,src,opt,mode==ColorsView,draft);
             auto info="Source "+to_string(src.w)+" × "+to_string(src.h)+"     |     "+
                 to_string(frame.w)+" × "+to_string(frame.h)+" cells     |     "+
-                usage51(frame,opt.rich)+(frame.hidden.w?(freeze5?"  |  Blink paused":"  |  Blink"):"")+"     |     "+(draft?"Draft":output.format==CurrentANSI&&output.profile==0?to_string(encode(frame).size())+" B":string(profileTitles[output.profile]));
+                usage51(frame,opt.rich)+(frame.hidden.w?(freeze5?"  |  Blink paused":"  |  Blink"):"")+"     |     "+(draft?"Draft":output.format==CurrentANSI&&output.profile==0?to_string(encode(frame,pref5.mixed).size())+" B":string(profileTitles[output.profile]));
             gtk_label_set_text(GTK_LABEL(details),info.c_str());
             if(opt.layers&&!draft&&!cropping&&!layerNotice(src,opt).empty())message(layerNotice(src,opt));else if(richHint51&&!draft){message(richTip);richHint51=false;}else message(cropping?"Drag to select, move inside or resize an edge or corner. Enter applies. Esc cancels.":draft?"Preview":"Ready");
         }catch(exception& e){frame={};gtk_label_set_text(GTK_LABEL(details),"");message(e.what());}
@@ -313,7 +307,7 @@ struct Studio {
         }
         if(c==Help||c==About){
             auto dlg=gtk_message_dialog_new(GTK_WINDOW(win),GTK_DIALOG_MODAL,GTK_MESSAGE_INFO,GTK_BUTTONS_CLOSE,
-                "%s",c==Help?"Keyboard shortcuts":"ANSI-X Studio   /   Preview 5.2");
+                "%s",c==Help?"Keyboard shortcuts":"ANSI-X Studio   /   v1.0");
             gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(dlg),"%s",c==Help?
                 "F1   Help here     Help > Control guide   Conversion settings\nCtrl+N   New artwork     Ctrl+F   Find text     Ctrl+Shift+V   Paste text\nCtrl+D   Compare Formats     Ctrl+M   Enhance     Ctrl+T   Terminal Preview\nCtrl+J   Keyboard profiles     Ctrl+F1   Edit help     Ctrl+K   Next F-key set\nCtrl+S   Save     Ctrl+Tab   Next tab     Ctrl+W   Close tab\nEdit cells: Ctrl+C copies, Ctrl+V previews paste.\nArrows move, Enter applies and Esc cancels.\n"
                 "Choose a preset, then fine-tune it under Advanced.\nView compares the source or color modes.\nCtrl+O   Open     Ctrl+V   Paste     Ctrl+Q   Exit\n"
@@ -322,8 +316,8 @@ struct Studio {
                 "Ctrl+0   Fit     Ctrl+1   Actual size     + / −   Zoom\n"
                 "Tab   Settings panel     F11   Full screen\n"
                 "Arrow keys   Adjust     Shift + arrow   Adjust by 10\n"
-                "Ctrl+Z / Y   Undo / Redo     Ctrl+E   Export\nCtrl+Shift+E   Export Both\nCtrl+Shift+S   Export settings":
-                "Public desktop preview\nDeveloped by xbit with assistance from OpenAI Codex.\nMIT license   •   See LICENSE.txt for credits.");
+                "Ctrl+Z / Y   Undo / Redo     Ctrl+E   Export\nCtrl+Shift+E   Export All\nCtrl+Shift+S   Export settings":
+                "Desktop edition\nDeveloped by xbit with assistance from OpenAI Codex.\nMIT license   •   See LICENSE.txt for credits.");
             gtk_dialog_run(GTK_DIALOG(dlg));gtk_widget_destroy(dlg);return;
         }
         if(c==Open){choose(false);return;}
@@ -332,7 +326,7 @@ struct Studio {
             try{load(fromPixbuf(pic.get()),{});}catch(exception& e){message(e.what());}
             return;
         }
-        if(c==Export||c==Both){choose(true,c==Both);return;}
+        if(c==Export||c==ExportAll){choose(true,c==ExportAll);return;}
         if(c==Apply||c==Cancel){applyCrop(c==Apply);return;}
         if(c==Crop){
             if(!src.w){message("Open a picture before cropping.");sync();return;}
@@ -359,8 +353,8 @@ struct Studio {
                 if(!opt.ice&&(output.format==IceANSI||output.format==RawBIN))output.format=CurrentANSI;
                 flatten();from.pop_back();sync();refresh();}
         }
-        if(c==Small||c==Rich){
-            gtk_combo_box_set_active(GTK_COMBO_BOX(format),c==Rich);
+        if(c==Small||c==Rich||c==RGB24){
+            gtk_combo_box_set_active(GTK_COMBO_BOX(format),c==RGB24?True24:int(c==Rich));
             if(c==Rich&&src.original&&!enhanced5(opt))message(richTip);
         }
         if(c>=Original&&c<=ColorsView){
@@ -468,7 +462,7 @@ struct Studio {
         st->remember();auto& o=st->opt;
         if(w==st->format){
             if(st->output.format==IceANSI||st->output.format==RawBIN)st->output.format=CurrentANSI;
-            o.rich=sel;o.ice=false;st->richHint51=sel&&st->src.original&&!enhanced5(o);
+            o.rich=sel;o.ice=false;st->richHint51=sel==1&&st->src.original&&!enhanced5(o);
         }
         if(w==st->framing){o.fit=Fit(sel);o.crop={};st->cropping=false;}
         if(w==st->blocks){o.style=sel;gtk_widget_set_visible(gtk_widget_get_parent(st->family),sel==CustomBlock);}
@@ -557,9 +551,11 @@ struct Studio {
         cairo_select_font_face(cr,"monospace",CAIRO_FONT_SLANT_NORMAL,CAIRO_FONT_WEIGHT_NORMAL);
         if(!cropping&&(mode==PairView||mode==ColorsView)){
             cyan(cr);cairo_set_font_size(cr,13);
-            double part=(width-gutter)*.25;
-            text(cr,gutter+part,16,mode==PairView?"Original":usage51(frame,false));
-            text(cr,gutter+3*part,16,usage51(frame,mode==ColorsView||opt.rich));
+            int panes=mode==ColorsView?3:2;
+            double part=double(width-gutter)/panes;
+            if(part<270)cairo_set_font_size(cr,11);
+            for(int i=0;i<panes;++i)
+                text(cr,gutter+(i+.5)*part,16,mode==PairView&&!i?"Original":usage51(frame,mode==ColorsView?i:opt.rich));
             return;
         }
         cairo_set_font_size(cr,10);
@@ -695,7 +691,7 @@ struct Studio {
         if(ctrl){
             switch(k){
                 case GDK_KEY_s:if(e->state&GDK_SHIFT_MASK){st->command(OutputMenu);return TRUE;}break;
-                case GDK_KEY_e:st->command(e->state&GDK_SHIFT_MASK?Both:Export);return TRUE;
+                case GDK_KEY_e:st->command(e->state&GDK_SHIFT_MASK?ExportAll:Export);return TRUE;
                 case GDK_KEY_z:st->command(Undo);return TRUE;
                 case GDK_KEY_y:st->command(Redo);return TRUE;
                 case GDK_KEY_o:st->command(Open);return TRUE;
@@ -722,7 +718,7 @@ struct Studio {
     #include "workspace.inc"
     void setup(){
         win=gtk_window_new(GTK_WINDOW_TOPLEVEL);
-        gtk_window_set_title(GTK_WINDOW(win),"ANSI-X Studio    /    Public Preview 5.2");
+        gtk_window_set_title(GTK_WINDOW(win),"ANSI-X Studio    /    v1.0");
         gtk_window_set_default_size(GTK_WINDOW(win),1240,810);gtk_window_set_decorated(GTK_WINDOW(win),TRUE);
         theme();
         auto root=box(true,0);gtk_container_add(GTK_CONTAINER(win),root);
@@ -744,7 +740,7 @@ struct Studio {
         navTitle=heading("Navigator");
         nav=pack(panel,gtk_drawing_area_new());margin(nav);gtk_widget_set_size_request(nav,-1,112);
         heading("Conversion");
-        format=combo(panel,"Format",{"ANSI-16","ANSI-256"});
+        format=combo(panel,"Format",{"ANSI-16","ANSI-256","24-Bit"});
         sizeMenu=combo(panel,"Size",{"80 × Auto","79 × Auto","80 × 24","80 × 25","80 × 50","132 × Auto","160 × Auto","Custom"});
         custom=pack(panel,box());margin(custom);cw=pack(custom,gtk_spin_button_new_with_range(1,320,1),true);
         rh=pack(custom,gtk_spin_button_new_with_range(0,1000,1),true);
@@ -777,8 +773,8 @@ struct Studio {
         pack(panel,gtk_label_new(""),true);
         auto actions=pack(right,box(true,8));cls(actions,"actions");
         cls(button(actions,"Export ANSI-16",Export),"primary");auto lower=pack(actions,box(false,6));
-        auto bothBtn=button(lower,"Export Both",Both);
-        gtk_box_set_child_packing(GTK_BOX(lower),bothBtn,TRUE,TRUE,0,GTK_PACK_START);
+        auto allBtn=button(lower,"Export All",ExportAll);
+        gtk_box_set_child_packing(GTK_BOX(lower),allBtn,TRUE,TRUE,0,GTK_PACK_START);
         button(lower,"Settings",OutputMenu);
         auto footer=pack(root,box(false,0));
         cls(pack(footer,gtk_label_new("■")),"indicator");
@@ -912,9 +908,9 @@ int main(int argc,char** argv){
 #ifndef AX_GUI_TEST
     if(auto path=g_find_program_in_path(argv[0])){
         studio.prefs=fs::absolute(path).parent_path()/"ansi-x.ini";g_free(path);
-        int width=0;bool rich=false,smart=true;
+        int width=0,rich=0;bool smart=true;
         if(ifstream(studio.prefs)>>width>>rich>>smart){
-            studio.panelWidth=clamp(width,280,430);studio.opt.rich=rich;studio.smart=smart;
+            studio.panelWidth=clamp(width,280,430);studio.opt.rich=clamp(rich,0,2);studio.smart=smart;
         }
     }
 #endif

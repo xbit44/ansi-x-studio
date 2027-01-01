@@ -17,13 +17,50 @@ void changed51(Options next){
 void form51(Form51& t,string topic="workbench"){
     t.help=[&]{wiki5(topic);};run5(t);
 }
+void pickRGB(int& ink){
+    Form51 t(brush.background?"BACKGROUND COLOR":"FOREGROUND COLOR",
+             "Pick a swatch or enter RGB or HEX. Apply chooses the color. Esc cancels.");
+    int color=rgbTag|int(palette(ink,true));
+    auto channel=[&](int shift){return (color>>shift)&255;};
+    string last=hexColor(color);
+    t.field("HEX",last,"Enter six hexadecimal digits, for example #34C7A4.",-1,7);
+    for(int i=0;i<3;++i)t.number(i==0?"Red":i==1?"Green":"Blue",channel(16-i*8),0,255,"Enter a channel from 0 to 255.");
+    t.preview=[&]{
+        auto& hex=t.rows[0].value;
+        if(hex!=last){
+            int next=parseHex(hex);
+            if(next<0)throw runtime_error("Enter a six-digit color, for example #34C7A4.");
+            color=next;
+            for(int i=0;i<3;i++)t.rows[i+1].value=to_string(channel(16-i*8));
+        }else{
+            color=direct(t.value(1),t.value(2),t.value(3));hex=hexColor(color);
+        }
+        last=hex;
+    };
+    t.overlay=[&](Surface& s){
+        s.rect(30,80,294,140,palette(ink,true));s.rect(340,80,294,140,palette(color,true));
+        s.text(30,228,294,28,"Current   "+hexColor(palette(ink,true)),s.ink);
+        s.text(340,228,294,28,"New   "+hexColor(color),s.ink);
+        for(int i=0;i<96;i++){
+            int x=30+i%16*38,y=274+i/16*42;
+            int v=i<80?16+int(i*215/79):232+(i-80)*23/15;
+            s.rect(x,y,36,40,palette(v,true));s.hit(x,y,36,40,100+i);
+        }
+    };
+    t.extra=[&](int i){
+        for(int j=0;j<3;++j)t.rows[j+1].value=to_string(channel(16-j*8));
+        t.rows[0].value=hexColor(palette(i<80?16+i*215/79:232+(i-80)*23/15,true));last.clear();
+    };
+    form51(t);
+    if(t.accepted)ink=color;
+}
 void new51(){
     Form51 t("NEW ANSI ARTWORK","Start with an empty screen. You can change the canvas size later.");
     t.ok="Create";
     t.choice("Size",0,{"80 x 25","80 x 24","80 x 43","80 x 50","79 x 25","132 x 43","Custom"},"Choose Custom to use the column and row fields.");
     t.number("Custom columns",80,1,320,"Width in character cells");
     t.number("Custom rows",25,1,1000,"Maximum of 100,000 cells");
-    t.choice("Format",0,{"ANSI-16","ANSI-256","iCE"},"iCE uses bright backgrounds instead of blinking.");
+    t.choice("Format",0,{"ANSI-16","ANSI-256","iCE","24-Bit"},"iCE uses bright backgrounds instead of blinking.");
     t.number("Background",0,0,255,"Enter a palette index. The preview uses the closest available background.");
     t.choice("Font",0,{fontNames,fontNames+5},"Preview font. ANSI files store characters and colors.");
     Page4 freshPage;

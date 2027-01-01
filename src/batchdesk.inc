@@ -2,11 +2,11 @@
 struct Desk5 {
     FilePrefs5 names;
     Effects fx;
-    int look=1,colors=2,selected=0,drag=-1,conflicts=0,excluded=0;
+    int look=1,colors=4,selected=0,drag=-1,conflicts=0,excluded=0;
     bool recursive=false,off=false,showOriginal=false,closed=false,pictures=false;
     fs::path directory,folder;
     vector<fs::path> files;
-    struct Job{fs::path source,out;bool rich;string skip;};
+    struct Job{fs::path source,out;int rich;string skip;};
     vector<Job> jobs;
     vector<Surface::Hit> hits;
     Image left,right;
@@ -32,7 +32,7 @@ struct Desk5 {
         }else for(auto& e:fs::directory_iterator(directory))add(e);
         sort(files.begin(),files.end());
     }
-    pair<Image,Options> read(const fs::path& file,bool rich){
+    pair<Image,Options> read(const fs::path& file,int rich){
         if(!artworkPath(file))throw runtime_error("Choose static ANSI artwork.");
         auto art=readArtwork(file);
         if(art.bin&&!art.sauce)throw runtime_error("Unknown BIN width");
@@ -60,9 +60,9 @@ struct Desk5 {
         auto naming=names;naming.remember=false;
         for(auto& file:files){
             string reason;
-            try{read(file,colors==1);}catch(exception& ex){reason=ex.what();}
-            for(int rich=0;rich<2;rich++){
-                if(colors!=2&&colors!=rich)continue;
+            try{read(file,colors==3?True24:int(colors==1));}catch(exception& ex){reason=ex.what();}
+            for(int rich=0;rich<3;rich++){
+                if(!batchIncludes(colors,rich))continue;
                 auto dir=folder;
                 if(!directory.empty()){
                     auto rel=file.parent_path().lexically_relative(directory);
@@ -70,7 +70,7 @@ struct Desk5 {
                     if(rel!=".")dir/=rel;
                 }
                 auto dest=dir/naming.suggest(file,rich,".ans").filename();
-                Job j{file,dest,bool(rich),reason};
+                Job j{file,dest,rich,reason};
                 if(!reason.empty())++excluded;
                 else if(fs::exists(dest)||find(seen.begin(),seen.end(),dest)!=seen.end()){j.skip="Filename conflict";++conflicts;}
                 seen.push_back(dest);jobs.push_back(j);
@@ -90,7 +90,8 @@ struct Desk5 {
                 try{
                     if(result.empty()){
                         auto [im,o]=read(j.source,j.rich);
-                        auto data=deliver(im,o,Delivery{});
+                        Delivery d;d.mixed=names.mixed;
+                    auto data=deliver(im,o,d);
                         if(cancel)break;
                         fs::create_directories(j.out.parent_path());
                         if(fs::exists(j.out))result="Already exists";
@@ -116,7 +117,7 @@ struct Desk5 {
         if(id==1){pictures=closed=true;return;}
         if(id>=2&&id<=4){pick(id);plan();}
         if(id==5){recursive=!recursive;gather();plan();}
-        if(id==6){colors=(colors+1)%3;plan();}
+        if(id==6){colors=(colors+1)%5;plan();}
         if((id==7||id==8)&&!jobs.empty()){selected=(selected+int(jobs.size())+(id==7?-1:1))%int(jobs.size());preview();}
         if(id==9)start();
         if(id==11||id==99||id==13)pick(id);
@@ -129,7 +130,7 @@ struct Desk5 {
         auto label=[&](int y,string t){s.text(12,y,1076,24,t,s.ink);};
         btn(12,12,168,1,"Image Conversion");btn(180,12,168,0,"ANSI Enhancement",true);
         btn(360,12,106,2,"Files...");btn(470,12,106,3,"Folder...");btn(580,12,135,4,"Destination...");
-        btn(722,12,196,5,"Include subfolders",recursive);btn(925,12,160,6,colors==2?"Both palettes":colors?"ANSI-256":"ANSI-16");
+        btn(722,12,196,5,"Include subfolders",recursive);btn(925,12,160,6,colors==4?"Export All":colors==3?"24-Bit":colors==2?"16 + 256":formatName(colors));
         label(48,folder.empty()?"Choose screens or a folder. Originals stay untouched.":"Output    "+folder.u8string());
         for(int i=0;i<9;i++)btn(12+120*i,80,118,20+i,looks5[i],look==i);
         btn(12,118,160,12,look<0?"Custom preset":"Load preset...",look<0);btn(175,118,134,13,"Save preset...");

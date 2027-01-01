@@ -96,7 +96,7 @@ string lastCaption4;
 void caption4(){
     if(current4<0){lastCaption4.clear();return;}
     capture4();
-    string caption="ANSI-X Studio    /    "+pages[current4].name()+"    /    Preview 5.2";
+    string caption="ANSI-X Studio    /    "+pages[current4].name()+"    /    v1.0";
     if(caption==lastCaption4)return;
     lastCaption4=caption;
 #ifdef _WIN32
@@ -125,7 +125,7 @@ void activate4(int index){
         ++worker.ticket;source.reset();result.reset();composited={};busy=false;tool=Hand;SetWindowTextW(w,title);invalidate();
 #else
         src={};frame={};flat={};cropping=false;gtk_label_set_text(GTK_LABEL(details),"");
-        gtk_window_set_title(GTK_WINDOW(win),"ANSI-X Studio   /   Preview 5.2");sync();state();paint4();
+        gtk_window_set_title(GTK_WINDOW(win),"ANSI-X Studio   /   v1.0");sync();state();paint4();
 #endif
         info4("Open a picture or artwork.");return;
     }
@@ -138,7 +138,7 @@ void activate4(int index){
     grid=d.grid;smoothView=d.smooth;advanced=d.advanced;
     zoom=d.zoom;split=d.split;mode=d.mode==1?Original:d.mode==2?Split:d.mode==3?PairView:d.mode==4?ColorsView:Ansi;
     if(editing4)mode=Ansi;
-    string caption="ANSI-X Studio    /    "+d.name()+"    /    Preview 5.2";
+    string caption="ANSI-X Studio    /    "+d.name()+"    /    v1.0";
 #ifdef _WIN32
     input=d.path;source=d.image;page=d.page;panX=int(d.x);panY=int(d.y);active=0;scroll=0;
     tool=d.cropMode?CropTool:Hand;beforeCrop=d.before;
@@ -249,7 +249,10 @@ void preset4(bool save){
     auto path=pick4(save?"Save conversion preset":"Open conversion preset","axpreset",save);
     if(path.empty())return;
     if(ext4(path)!=".axpreset")throw runtime_error("Use .axpreset for a preset.");
-    if(save){store4(path,presetBytes(opt),fs::exists(path));info4("Preset saved.");}
+    if(save){
+        if(fs::exists(path)&&read4(path,65536).substr(0,9)!="AXPRESET3")
+            throw runtime_error("Choose a new preset filename. Earlier versions cannot read the v1.0 copy.");
+        store4(path,presetBytes(opt),fs::exists(path));info4("Preset saved.");}
     else{
         auto next=fromPreset(read4(path,65536),opt);geometry(image4(),next);
         history4();opt=next;
@@ -261,7 +264,7 @@ void preset4(bool save){
 void save4(int action){
     capture4();auto& d=pages[current4];auto snapshot=snapshot4(current4);
     bool project=action==Project4||action==Link4||!d.project.empty();
-    bool enhanced=enhanced5(opt);
+    bool enhanced=enhanced5(opt)||(image4().original&&image4().original->rich==True24&&opt.rich!=True24);
     bool layered=opt.layers&&!opt.layers->books.empty();
     if(action==Save4&&!project&&(layered||opt.variations||(opt.effects&&opt.effects->stack.size()>1))&&
         ask4("Save an editable project to retain layers, effects and variations? No saves only the visible artwork."))project=true;
@@ -271,9 +274,9 @@ void save4(int action){
         throw runtime_error("A linked project needs its original source on disk. Save an embedded project instead.");
     auto target=project?d.project:d.path;
     fs::path initial;
-    if(project&&(d.legacy||d.previous5)){
-        if(!ask4("Save a separate Preview 5.1 project? Earlier versions cannot open the upgraded copy. Your original stays unchanged."))return;
-        inplace=false;initial=d.project.parent_path()/(d.project.stem().u8string()+"-v5.1.axp");
+    if(project&&(d.legacy||d.previous5||d.previous52)){
+        if(!ask4("Save a separate v1.0 project? Earlier versions cannot open the upgraded copy. Your original stays unchanged."))return;
+        inplace=false;initial=d.project.parent_path()/(d.project.stem().u8string()+"-v1.0.axp");
     }else if(project)initial=pref5.suggest(d.path,false,".axp");
     else if(enhanced||!d.enhancedCopy.empty()){
         target=d.enhancedCopy;inplace=action==Save4&&!target.empty();
@@ -291,10 +294,10 @@ void save4(int action){
     if(ext==".axp"){
         snapshot.linked=linked;
         auto bytes=projectBytes(move(snapshot));
-        writeWithBackup(path,bytes,store4);d.legacy=d.previous5=false;d.project=path;d.linked=linked;
+        writeWithBackup(path,bytes,store4);d.legacy=d.previous5=d.previous52=false;d.project=path;d.linked=linked;
     }else{
         if(project||!artworkPath(path))throw runtime_error("Choose .axp for projects or a supported artwork extension.");
-        auto prefs=output;
+        auto prefs=output;prefs.mixed=pref5.mixed;
         prefs.format=ext==".bin"?RawBIN:ext==".asc"?PlainASCII:ext==".ice"||opt.ice?IceANSI:ext==".clr"?SpitfireCLR:CurrentANSI;
         if(inplace&&readArtwork(path).sauce)prefs.sauce=true;
         if(opt.layers&&(!opt.visible||!activeLayer(opt,geometry(image4(),opt))))
@@ -344,8 +347,8 @@ void extra4(int c){
         if(c==TerminalCommand){terminal52();return;}
         if(c==Properties5){
             auto& d=pages[current4];
-            auto msg=d.name()+string("\n")+(d.legacy?"AXP4.01. Save creates a Preview 5.1 copy.":d.previous5?"AXP5.01. Save creates a Preview 5.1 copy.":!d.project.empty()?"AXP5.10. Requires Preview 5.1 or later.":"Save an AXP5.10 project for Preview 5.1 or later.")+
-                "\n"+(opt.rich?"ANSI-256":opt.ice?"iCE backgrounds":"ANSI-16")+(enhanced5(opt)?" with enhancement":"")+
+            auto msg=d.name()+string("\n")+((d.legacy||d.previous5||d.previous52)?"Older project. Save creates a v1.0 copy.":"AXP6.00. Requires Studio v1.0 or later.")+
+                "\n"+(opt.ice?"iCE backgrounds":formatName(opt.rich))+(enhanced5(opt)?" with enhancement":"")+
                 (d.risky?"\nCheck command codes before export.":"")+(d.enhancedCopy.empty()?"":"\nSaved copy  "+d.enhancedCopy.u8string());
 #ifdef _WIN32
             MessageBoxW(w,wide(msg.c_str()).c_str(),L"Properties",MB_OK);

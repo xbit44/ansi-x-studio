@@ -7,7 +7,11 @@ Open the examples with **File > Open Example**. Keep your work in a separate fol
 1. Open [nightwave-source.png](../../examples/nightwave-source.png). Drag the right edge to change width. Check that the pixel height stays the same. Drag the top to change height, then press Esc to keep the whole picture.
 2. Choose **ANSI-16**, **80 × Auto**, **Fit** under Framing and **Auto** under Preset. Choose **Split** and slide the cyan divider across the sunset.
 3. Press Ctrl+D to compare colors. For a one-line prompt on an 80 × 25 board, try **80 × 24**.
-4. Press Ctrl+Shift+E and call the first file `sunset.ans`. The default second name is `sunset-256.ans`.
+4. Press Ctrl+Shift+E and choose `sunset.ans`. Look for `sunset-256.ans` and `sunset-24bit.ans` in the same folder.
+
+**New in v1.0 — SyncTERM mixed 24-Bit colors.** Keep classic ANSI colors and exact RGB in the same file using SyncTERM `t` codes. Press **Ctrl+Shift+S**, check **SyncTERM mixed 24-Bit colors** and click **Apply**. The option starts off. Studio recognizes both kinds of RGB when opening static artwork. Thanks to Digital Man for suggesting this feature.
+
+![Enable mixed colors in Export settings](../screenshots/settings.png)
 
 ![Nightwave in Split](../screenshots/workspace.png)
 
@@ -18,7 +22,7 @@ Open the examples with **File > Open Example**. Keep your work in a separate fol
 1. Open [switchboard.ans](../../examples/switchboard.ans) at 80 columns.
 2. Press Ctrl+M for **Enhance**. Choose ANSI-256, Neon and Strength 50. Drag the divider across the stripes. Hold Space to check the original.
 3. To recolor just the sign, cancel, choose Edit and use Select around the sign. Open Enhance again and check the area before Apply.
-4. Save an embedded project under a new name. Export Both to a writable test directory.
+4. Save an embedded project under a new name. Export All to a writable test directory.
 
 ![Switchboard in the gallery](../screenshots/gallery.png)
 

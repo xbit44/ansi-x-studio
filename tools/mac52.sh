@@ -1,8 +1,8 @@
 #!/bin/bash
-# Run from the root of the Preview 5.2 source tree with a fresh build folder.
+# Run from the root of the v1.0 source tree with a fresh build folder.
 set -euo pipefail
 export MACOSX_DEPLOYMENT_TARGET=15.0
-archive=ANSI-X-Studio-Preview5.2-macOS-arm64.tar.gz
+archive=ANSI-X-Studio-v1.0-macOS-arm64.tar.gz
 root=$PWD
 unpacked="$root/build/Extracted Studio"
 case "$1" in
@@ -29,8 +29,8 @@ readme = Path('README-Unix.txt').read_text().replace('@PLATFORM@', 'macOS arm64'
 readme = readme.replace('@RUNTIME@', Path('tools/mac52.txt').read_text().strip())
 (stage/'README.txt').write_text(readme)
 lines = Path('FILE_ID.DIZ').read_text('ascii').splitlines()
-lines[0] = 'ANSI-X Studio Preview 5.2 macOS arm64'
-lines[1] = 'Apple Silicon. Requires Homebrew GTK 3.'
+lines[0] = 'ANSI-X Studio v1.0 macOS arm64'
+lines.insert(-2, 'Apple Silicon. Requires Homebrew GTK 3.')
 assert len(lines) <= 10 and all(0 < len(line) <= 45 for line in lines)
 (stage/'FILE_ID.DIZ').write_text('\n'.join(lines)+'\n', encoding='ascii')
 PY
@@ -70,7 +70,7 @@ PY
     trap - EXIT
     cat ../launch.log
     cd "$root"
-    c++ -std=c++17 -O2 -ffp-contract=off -pthread -Itests -DAX_GUI_TEST \
+    c++ -std=c++17 -O2 -ffp-contract=off -pthread -Isrc -Itests -DAX_GUI_TEST \
         src/unix.cpp src/engine.cpp $(pkg-config --cflags --libs gtk+-3.0) \
         -o build/check >build/compile-tests.log 2>&1 || { tail -100 build/compile-tests.log; exit 1; }
     cd build/checks

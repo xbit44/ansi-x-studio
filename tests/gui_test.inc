@@ -19,7 +19,8 @@ static int testStudio(Studio& s,int argc,char** argv){
         check(!s.cropping,"hand exits");
         auto stem=path.stem().string();
         qualityChecks(s.src,"quality",stem);
-        savePair(stem+".ans",s.src,s.opt,true);
+        check(exportArtwork(s.src,s.opt,Delivery{},FilePrefs5{},path,stem+".ans",false,true,storeFile,
+            [](const string&){return false;}),"Export All");
         s.command(Split);pump();s.command(Ansi);
         cout<<"PASS "<<stem<<" "<<s.frame.w<<"x"<<s.frame.h<<endl;
     }
@@ -60,8 +61,13 @@ static int testStudio(Studio& s,int argc,char** argv){
     select(s.look,Auto);select(s.typeface,0);
     for(int c:{PairView,ColorsView}){
         s.command(c);pump();
-        check(encode(s.frame)==ref&&s.frame.bitmap.w==1292,"comparison");
+        check(encode(s.frame)==ref&&s.frame.bitmap.w==(c==ColorsView?1944:1292),"comparison");
     }
+    select(s.format,True24);pump();
+    check(s.frame.rich==True24&&s.frame.bitmap.w==1944&&s.frame.used>256,"dropdown truecolor");
+    auto shot=cairo_image_surface_create(CAIRO_FORMAT_RGB24,gtk_widget_get_allocated_width(s.win),gtk_widget_get_allocated_height(s.win));
+    auto brush=cairo_create(shot);gtk_widget_draw(s.win,brush);cairo_destroy(brush);
+    check(cairo_surface_write_to_png(shot,"compare-rgb.png")==CAIRO_STATUS_SUCCESS,"RGB compare PNG");cairo_surface_destroy(shot);
     s.command(Ansi);s.command(Advanced);
     cout<<"PASS 11 sliders, 8 presets, 7 styles, 5 custom sets, 8 dither choices, 5 terminal grids and both comparisons"<<endl;
     s.setValue(0,-3);s.setValue(1,3);gtk_combo_box_set_active(GTK_COMBO_BOX(s.format),1);pump();
@@ -98,12 +104,13 @@ static int testStudio(Studio& s,int argc,char** argv){
     drag(60,80,400,700);key(s.win,GDK_KEY_Escape);pump();
     check(!s.cropping&&!manual()&&s.opt.fit==Contain,"escape cancel");
     s.command(Small);pump();check(!s.opt.rich&&!s.frame.rich,"toolbar 16");
-    s.command(Rich);pump();check(s.opt.rich&&s.frame.rich,"toolbar 256");
+    s.command(RGB24);pump();check(s.opt.rich==True24&&s.frame.rich==True24,"toolbar 24-Bit");
+    s.command(Rich);pump();check(s.opt.rich==1&&s.frame.rich==1,"toolbar 256");
     s.command(Side);check(!gtk_widget_get_visible(s.sidebar),"hide sidebar");s.command(Side);
     s.command(Grid);check(s.grid,"grid");
     cout<<"PASS split grip, toolbar and dropdown crop, move, resize, live apply, undo, redo, Fit, Escape, colors, panel, grid"<<endl;
     check(PictureName52{}.suggest("8086.png",{},true,false)=="8086-256.ans"&&PictureName52{}.suggest("8086.png",{},true,true)=="8086.ans","filename");
-    cout<<"PASS precision, undo, preview, crop, names, paired export"<<endl;
+    cout<<"PASS precision, undo, preview, crop, names, Export All"<<endl;
     s.opt.columns=79;s.opt.rows=0;s.opt.contrast=3;s.opt.rich=true;s.sync();s.render();pump();
     auto previous=s.current4;
     Artwork legacy;
@@ -133,6 +140,8 @@ static int testStudio(Studio& s,int argc,char** argv){
     Studio::Batch4Job job;job.folder="batch";fs::create_directories(job.folder);job.inputs={argv[2]};
     job.jobs=planBatch(job.inputs,job.folder,2);job.start();job.worker.join();
     check(job.done==2,"batch both");job.start();job.worker.join();check(job.skipped==2,"batch skip");
+    job.jobs=planBatch(job.inputs,job.folder,4);job.start();job.worker.join();
+    check(job.done==1&&job.skipped==2&&read4(job.jobs.back().dest).find("38;2;")!=string::npos,"batch all three");
     cout<<"PASS project, text, undo, redo, paste, tabs, recovery, batch"<<endl;
     if(auto root=std::getenv("AX_TEST_HELP")){
         // Exercise the shipped local help through the real desktop handler.

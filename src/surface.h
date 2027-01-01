@@ -33,15 +33,17 @@ struct Surface {
     }
 };
 inline std::vector<int> inks(const Options& o,const Painter& p,const Frame* f){
-    int limit=o.rich?256:p.background&&!o.ice?8:16;
+    // The paged palette lists indexed swatches. RGB is chosen by picker or HEX.
+    const int limit=o.rich?256:(p.background&&!o.ice?8:16);
     std::vector<int> result;
     auto add=[&](int i){
-        i=mappedInk(uint8_t(i),limit);
+        i=mappedInk(i,o.rich==True24?rgbTag:limit);
         if(std::find(result.begin(),result.end(),i)==result.end())result.push_back(i);
     };
     if(o.swatches==4&&f){
-        bool seen[256]={};for(auto c:f->cells)seen[c.fg]=seen[c.bg]=true;
-        for(int i=0;i<256;i++)if(seen[i])add(i);
+        std::set<int> seen;
+        for(auto c:f->cells){seen.insert(c.fg);seen.insert(c.bg);}
+        result.assign(seen.begin(),seen.end());
     }else if(o.swatches==5){for(auto i:o.favorites)add(i);}
     else if(o.swatches==3){
         for(int i:{0,8,7,15})add(i);
@@ -73,17 +75,18 @@ inline int inspector4(Surface& s,int width,const Painter& p,const Options& o,con
     }
     head("Ink and paper");
     for(int i=0;i<2;i++){
-        auto n=mappedInk(i?p.ink.bg:p.ink.fg,o.rich?256:i&&!o.ice?8:16);
-        btn(i,2,11+i,std::string(i?"    BG  ":"    FG  ")+std::to_string(n),p.background==bool(i));
+        auto n=mappedInk(i?p.ink.bg:p.ink.fg,colorsFor(o.rich,i&&!o.ice?8:16));
+        btn(i,2,11+i,std::string(i?"    BG  ":"    FG  ")+(o.rich==True24?hexColor(palette(n,true)):std::to_string(n)),p.background==bool(i));
         s.rect(x+i*w/2+7,y+5,16,16,palette(n,true));s.border(x+i*w/2+7,y+5,16,16,s.edge);
     }
     y+=31;
+    if(o.rich==True24){btn(0,1,17,p.background?"Choose background RGB / HEX":"Choose foreground RGB / HEX");y+=30;}
     auto colors=inks(o,p,frame);
     int page=std::min(p.inkPage,std::max(0,(int(colors.size())-1)/32));
     for(int i=0;i<32&&i+page*32<int(colors.size());i++){
         int n=colors[i+page*32],l=x+i%16*w/16,t=y+i/16*22,b=w/16-1;
-        s.rect(l,t,b,20,palette(n,true));s.hit(l,t,b,20,100+n);
-        if(n==mappedInk(p.background?p.ink.bg:p.ink.fg,o.rich?256:p.background&&!o.ice?8:16)){
+        s.rect(l,t,b,20,palette(n,true));s.hit(l,t,b,20,n>=rgbTag?5000+i:100+n);
+        if(n==mappedInk(p.background?p.ink.bg:p.ink.fg,colorsFor(o.rich,p.background&&!o.ice?8:16))){
             s.border(l,t,b,20,0xffffff);s.border(l+1,t+1,b-2,18,0);
         }
     }
@@ -107,7 +110,7 @@ inline int inspector4(Surface& s,int width,const Painter& p,const Options& o,con
     for(int i=0;i<32;i++){
         int l=x+i%16*w/16,t=y+i/16*24,b=w/16-1,k=p.bank+i;
         Cell c{uint8_t(k),7,0};
-        if(k==p.ink.ch){c.fg=mappedInk(p.ink.fg,o.rich?256:16);c.bg=mappedInk(p.ink.bg,o.rich?256:o.ice?16:8);}
+        if(k==p.ink.ch){c.fg=mappedInk(p.ink.fg,colorsFor(o.rich));c.bg=mappedInk(p.ink.bg,colorsFor(o.rich,o.ice?16:8));}
         s.character(l+(b-10)/2,t+2,10,19,c);s.hit(l,t,b,23,400+k);
         if(k==p.ink.ch)s.border(l,t,b,23,s.cyan);
     }

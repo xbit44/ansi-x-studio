@@ -99,7 +99,7 @@
         };
         menu("_File",{{New51,"New ANSI Artwork...   Ctrl+N"},{Open,"Open image…      Ctrl+O"},{Examples5,"Open Example..."},{Properties5,"Properties"},{AutoEdit5,"Toggle opening artwork in Edit"},{Save4,"Save     Ctrl+S"},{SaveAs4,"Save As..."},{Project4,"Save embedded project..."},{Link4,"Save linked project..."},
                       {LoadPreset4,"Load preset..."},{SavePreset4,"Save preset..."},{Batch4,"Batch conversion..."},{Recovery4,"Toggle five-minute recovery"},{Close4,"Close tab   Ctrl+W"},{Paste,"Paste image        Ctrl+V"},{OutputMenu,"Export settings…  Ctrl+Shift+S"},{Export,"Export artwork…  Ctrl+E"},
-                      {Both,"Export Both…      Ctrl+Shift+E"},{Quit,"Exit                      Ctrl+Q"}});
+                      {ExportAll,"Export All…      Ctrl+Shift+E"},{Quit,"Exit                      Ctrl+Q"}});
         menu("_Edit",{{CanvasMenu51,"Canvas..."},{Find51,"Find and replace text... Ctrl+F"},{PasteText51,"Paste text    Ctrl+Shift+V"},{Profile51,"Keyboard profiles..."},{Enhance5,"Enhance Colors..."},{Replace5,"Replace Colors...    Ctrl+H"},{Pause5,"Pause or resume blink"},{Edit4,"Edit cells"},{Copy4,"Copy cells   Ctrl+C"},{Paste4,"Paste cells   Ctrl+V"},{Erase4,"Erase selection   Delete"},{Undo,"Undo     Ctrl+Z"},{Redo,"Redo     Ctrl+Y"},{Crop,"Crop source     C"},{Reset,"Reset adjustments"},{Smart,"Smart Preview"}});
         menu("_View",{{TerminalCommand,"Terminal Preview    Ctrl+T"},{Reset51,"Reset Workspace"},{Original,"Original"},{Split,"Split"},{Ansi,"ANSI"},{PairView,"Side by side"},{ColorsView,"Compare Formats"},{FitView,"Fit to window    Ctrl+0"},{Actual,"Actual size       Ctrl+1"},
                       {Grid,"Character grid    Ctrl+G"},{Side,"Settings panel    Tab"},{Full,"Full screen    F11"},{BlockyView,"Blocky scaling"},{SmoothView,"Smooth scaling"}});
@@ -109,7 +109,7 @@
             connectSignal(w,"clicked",G_CALLBACK(+[](W b,Studio* st){st->command(index(b));}),this);return w;
         };
         convertButton=action("Convert",Convert4);action("Enhance",Enhance5);editButton=action("Edit",Edit4);action("Terminal Preview",TerminalCommand);action("New",New51);action("Save",Save4);action("Batch",Batch4);
-        pack(header,gtk_label_new(""),true);cls(pack(header,gtk_label_new("PUBLIC PREVIEW    /    05.2")),"badge");
+        pack(header,gtk_label_new(""),true);cls(pack(header,gtk_label_new("v1.0")),"badge");
         auto bar2=pack(root,box(false,0));cls(bar2,"bar");
         button(bar2,"Open",Open);icon(bar2,Undo,"Undo (Ctrl+Z)");icon(bar2,Redo,"Redo (Ctrl+Y)");
         auto views=pack(bar2,box(false,0));margin(views,12);
@@ -118,7 +118,7 @@
         margin(button(bar2,"Fit",FitView),10);
         button(bar2,"Side by side",PairView);button(bar2,"Compare Formats",ColorsView);
         pack(bar2,gtk_label_new(""),true);
-        pack(bar2,gtk_label_new("Output Format  "));button(bar2,"ANSI-16",Small);button(bar2,"ANSI-256",Rich);
+        pack(bar2,gtk_label_new("Output Format  "));button(bar2,"ANSI-16",Small);button(bar2,"ANSI-256",Rich);button(bar2,"24-Bit",RGB24);
         cropBar=pack(root,box());cls(cropBar,"bar");
         cropInfo=pack(cropBar,gtk_label_new(""),true);
         cls(button(cropBar,"Apply crop",Apply),"primary");button(cropBar,"Cancel",Cancel);

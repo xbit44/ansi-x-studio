@@ -10,7 +10,7 @@
 </head>
 <body>
 <a class="skip" href="#guide">Skip to article</a>
-<header><a href="index.html">ANSI-X Studio</a><span>Offline Wiki</span><small>Preview 5.2</small></header>
+<header><a href="index.html">ANSI-X Studio</a><span>Offline Wiki</span><small>v1.0</small></header>
 <main>
 <nav aria-label="Wiki chapters">
 <input type="search" aria-label="Search Wiki" placeholder="Search the Wiki    /" autocomplete="off">
@@ -47,6 +47,7 @@
 </nav>
 <article id="guide">
 <h1>Terminal Preview</h1>
+<p>Check issues warns when <a href="output.html#mixed">SyncTERM mixed 24-Bit colors</a> is on for 24-Bit output. Test the saved file in the caller’s terminal.</p>
 <p>Will a caller see the whole menu before the board asks for a command? Open <strong>switchboard.ans</strong> from File &gt; Open Example. Choose <strong>Terminal Preview</strong> beside Edit, use View &gt; Terminal Preview or press <strong>Ctrl+T</strong>.</p>
 <a href="../screenshots/terminal52.png"><img src="../screenshots/terminal52.png" alt="The Switchboard menu in an 80 by 25 Terminal Preview window"></a>
 <h2>Leave room for the prompt</h2>
@@ -56,7 +57,7 @@
 <ul>
 <li>Start at 80 by 25 and IBM VGA 8x16. Choose 24, 43 or 50 rows or choose Custom. Type 1 to 320 columns, press Tab, then type 1 to 200 rows and press Enter. Changing the terminal size leaves the artwork at its original width.</li>
 <li>Choose VGA, Wide, EGA, Compact or Mini to check character proportions. These use Studio’s bitmap rendering. A caller’s own font may differ.</li>
-<li>Colors follow the artwork initially. Choose ANSI-16 to approximate a 256-color screen on a smaller palette. Choose Use artwork to restore the original palette. Switching to ANSI-256 keeps existing colors. Use Enhance in Studio for new shades.</li>
+<li>Colors follow the artwork initially. Choose ANSI-16 or ANSI-256 to see a smaller palette. Choose 24-Bit to preview RGB. Choose Use artwork to restore the original palette. Use Enhance in Studio for new shades.</li>
 <li>Toggle Blink and iCE to see blinking letters or bright backgrounds. Inspect both phases before saving a picture.</li></ul>
 <h2>Check the right edge</h2>
 <p>Choose <strong>Compatibility check</strong> or <strong>Check issues</strong> to review the whole screen. Turn on <strong>Column 80</strong> at widths of 80 or more. The outline shows the last column of a standard BBS screen. Try Custom with 79 columns to see where a line breaks.</p>

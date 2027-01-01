@@ -10,7 +10,7 @@
 </head>
 <body>
 <a class="skip" href="#guide">Skip to article</a>
-<header><a href="index.html">ANSI-X Studio</a><span>Offline Wiki</span><small>Preview 5.2</small></header>
+<header><a href="index.html">ANSI-X Studio</a><span>Offline Wiki</span><small>v1.0</small></header>
 <main>
 <nav aria-label="Wiki chapters">
 <input type="search" aria-label="Search Wiki" placeholder="Search the Wiki    /" autocomplete="off">
@@ -51,10 +51,10 @@
 <ol>
 <li>Press Ctrl+O or drop a picture onto the canvas. Start with <strong>80 × Auto</strong> and <strong>Fit</strong> in Framing.</li>
 <li>For a close-up, press C and drag a box. Drag inside to move it or outside to start over. Drag anywhere on a cyan side to change width alone, the top or bottom for height, or a corner for both. Watch the size in source pixels and check the Navigator. Enter accepts the crop and Esc cancels it. Choose Framing &gt; Fit to remove it.</li>
-<li>Pick <strong>ANSI-16</strong> for older terminals or <strong>ANSI-256</strong> for a wider palette. Start with Auto and Adaptive. For a logo try Logo and set Dithering to None.</li>
-<li>Choose <strong>Split</strong> and drag the cyan handle. Side by side compares the picture with the conversion. <strong>Compare Formats</strong> (Ctrl+D) compares the two palettes without switching your export choice.</li></ol>
+<li>Pick <strong>ANSI-16</strong> for older terminals, <strong>ANSI-256</strong> for a wider palette or <strong>24-Bit</strong> for direct RGB. Start with Auto and Adaptive. For a logo try Logo and set Dithering to None.</li>
+<li>Choose <strong>Split</strong> and drag the cyan handle. Side by side compares the picture with the conversion. <strong>Compare Formats</strong> (Ctrl+D) compares all three formats without switching your export choice.</li></ol>
 <figure><a href="../screenshots/workspace.png"><img src="../screenshots/workspace.png" alt="Nightwave sunset and its 80 by 25 ANSI-16 conversion in Split view"></a><figcaption>The top Fit button changes zoom. Size and Framing on the right change the saved picture.</figcaption></figure>
-<p>Wait for <strong>Ready</strong>, then press Ctrl+T to check the caller screen. Ctrl+E exports the selected version. Ctrl+Shift+E exports both. Choose File &gt; Save embedded project to keep the picture and your settings.</p>
+<p>Wait for <strong>Ready</strong>, then press Ctrl+T to check the caller screen. Ctrl+E exports the selected version. Ctrl+Shift+E exports all three formats. Choose File &gt; Save embedded project to keep the picture and your settings.</p>
 <h2>Picture formats and limits</h2>
 <p>Start with PNG or JPEG and keep each image at or below 48 megapixels. On Windows you can also try BMP, GIF frames, TIFF, static WebP, 8-bit indexed or 24-bit PCX and truecolor 24/32-bit TGA. The WebP, PCX and TGA readers accept files up to 192 MiB. The frame arrows step through decoded frames. Some GIF frames contain only the parts that changed.</p>
 <p>Linux and FreeBSD use the installed GdkPixbuf loaders and open a static picture. If a format is unavailable, save a separate PNG with your image editor. Ctrl+V also pastes a bitmap in Convert.</p>

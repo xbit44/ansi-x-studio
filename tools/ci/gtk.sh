@@ -3,7 +3,7 @@
 set -eu
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel 2
-c++ -std=c++17 -O2 -ffp-contract=off -pthread -Itests -DAX_GUI_TEST \
+c++ -std=c++17 -O2 -ffp-contract=off -pthread -Isrc -Itests -DAX_GUI_TEST \
     src/unix.cpp src/engine.cpp $(pkg-config --cflags --libs gtk+-3.0) -o build/check
 python3 tools/ci/samples.py
 export AX_SAMPLES="$PWD/build/samples"

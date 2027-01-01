@@ -16,7 +16,7 @@ void quick51(Surface& s,int span){
     int k=(brush.background?brush.ink.bg:brush.ink.fg);
     int size=min(40,(span-110)/n);
     for(int i=0;i<n;i++){
-        int x=104+size*i,v=i+(opt.rich?k/16*16:0);
+        int x=104+size*i,v=i+(opt.rich&&k<256?k/16*16:0);
         s.rect(x,4,size-2,24,palette(v,true));s.hit(x,4,size-2,24,100+v);
         s.border(x,4,size-2,24,k==v?s.cyan:s.edge);
     }
@@ -115,7 +115,8 @@ string hintFor51(int id){
     case Convert4:return "Convert a picture to ANSI. Adjust the crop, size and colors.";
     case Edit4:return "Draw or change individual characters, colors and layers.";
     case Enhance5:return "Preview new colors and shading (Ctrl+M). Apply keeps the changes and Cancel leaves the artwork alone.";
-    case ColorsView:return "Compare ANSI-16 and ANSI-256 (Ctrl+D) without changing the output format.";
+    case ColorsView:return "Compare ANSI-16, ANSI-256 and 24-Bit (Ctrl+D) without changing the output format.";
+    case RGB24:return "Choose 24-Bit RGB colors. Callers need a TrueColor terminal.";
     case Rich:return "Choose ANSI-256 output. Use Enhance to add new shades to existing art.";
     case Open:return "Open a picture, ANSI screen or project (Ctrl+O).";
     case Ansi:return "View the output alone.";
@@ -124,7 +125,7 @@ string hintFor51(int id){
     case PairView:return "Show the source next to the output.";
     case Grid:return "Show or hide the character grid (Ctrl+G).";
     case OutputMenu:return "Set the format, picture filename, suffix and SAUCE (Ctrl+Shift+S).";
-    case Both:return "Name the 16-color file first. Studio suggests a second name for 256 colors (Ctrl+Shift+E).";
+    case ExportAll:return "Export all three ANSI formats using the original image name. (Ctrl+Shift+E)";
     case Export:return "Write the selected output to a file (Ctrl+E).";
     case Batch4:return "Convert pictures or enhance a folder of ANSI screens.";
     case Save4:return "Save this document (Ctrl+S). Save an AXP project to keep layers.";

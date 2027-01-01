@@ -20,12 +20,12 @@ inline void qualityChecks(const Image& src,const std::filesystem::path& dir,cons
             if(o.style==SolidEdge)require(cell.ch<176||cell.ch>178);
         }
         auto bytes=encode(frame);
-        auto path=dir/(stem+"_"+suffix+"_"+std::to_string(o.rows)+(o.rich?"_256.ans":"_16.ans"));
+        auto path=dir/(stem+"_"+suffix+"_"+std::to_string(o.rows)+(o.rich==True24?"_24bit.ans":o.rich?"_256.ans":"_16.ans"));
         std::ofstream file(path,std::ios::binary);
         file<<bytes;file.close();require(file.good());
     };
     Options o;
-    for(bool color:{false,true}){
+    for(int color:{0,1,True24}){
         o.rich=color;
         for(int height:{24,25}){
             o.rows=height;
@@ -62,7 +62,7 @@ inline void qualityChecks(const Image& src,const std::filesystem::path& dir,cons
         for(bool colors:{false,true}){
             auto frame=convert(src,o);
             comparison(frame,src,o,colors);
-            require(frame.bitmap.w==1292&&frame.bitmap.h==400&&encode(frame)==ref);
+            require(frame.bitmap.w==(colors?1944:1292)&&frame.bitmap.h==400&&encode(frame)==ref);
         }
     }
 }

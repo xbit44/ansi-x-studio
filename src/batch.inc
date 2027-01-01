@@ -3,7 +3,8 @@ struct Batch4Job {
     fs::path folder;
     vector<BatchItem> jobs;
     Options options;
-    int colors=2;
+    Delivery delivery;
+    int colors=4;
     atomic<int> done{0},skipped{0},failed{0};
     atomic<bool> cancel{false},running{false};
     thread worker;
@@ -34,9 +35,9 @@ struct Batch4Job {
                     if(job.skip||fs::exists(job.dest)){++skipped;continue;}
                     auto im=decode4(job.input);
                     auto opts=options;
-                    opts.rich=colors==1||(colors==2&&job.dest.stem().u8string()==job.input.stem().u8string()+"-256");
+                    opts.rich=job.mode;
                     opts.ice=false;
-                    auto bytes=deliver(*im,opts,Delivery{});
+                    auto bytes=deliver(*im,opts,delivery);
                     if(cancel)break;
                     store4(job.dest,bytes,false);++done;
                 }catch(...){++failed;}
@@ -59,7 +60,7 @@ static INT_PTR CALLBACK batchProc4(HWND h,UINT msg,WPARAM wp,LPARAM lp){
     };
     if(msg==WM_INITDIALOG){
         SetWindowLongPtrW(h,DWLP_USER,lp);
-        list(14,{L"ANSI-16",L"ANSI-256",L"Export Both"},2);
+        list(14,{L"ANSI-16",L"ANSI-256",L"16 + 256",L"24-Bit",L"Export All"},4);
         list(15,{L"80 x Auto",L"79 x Auto",L"80 x 24",L"80 x 25",L"80 x 50",L"132 x Auto",L"160 x Auto"},0);
         list(16,{L"Auto",L"Photograph",L"Logo",L"Cartoon",L"Pixel Art",L"Classic ANSI",L"High Detail",L"Small Screen"},0);
         SetDlgItemTextW(h,20,L"Choose pictures. Existing files will be skipped.");return TRUE;
@@ -115,11 +116,11 @@ static INT_PTR CALLBACK batchProc4(HWND h,UINT msg,WPARAM wp,LPARAM lp){
     applyPreset(job->options,selected(16));
     SetDlgItemTextW(h,20,fs::u8path(job->preview()).c_str());return TRUE;
 }
-bool pictureBatch4(){Batch4Job job;return DialogBoxParamW(app,MAKEINTRESOURCE(104),w,batchProc4,(LPARAM)&job)==17;}
+bool pictureBatch4(){Batch4Job job;job.delivery.mixed=pref5.mixed;return DialogBoxParamW(app,MAKEINTRESOURCE(104),w,batchProc4,(LPARAM)&job)==17;}
 #else
 bool pictureBatch4(){
     bool more=false;
-    Batch4Job job;
+    Batch4Job job;job.delivery.mixed=pref5.mixed;
     auto dialog=gtk_dialog_new_with_buttons("Batch conversion",GTK_WINDOW(win),GTK_DIALOG_MODAL,
         "Close",GTK_RESPONSE_CANCEL,"Convert",GTK_RESPONSE_OK,nullptr);
     dialogHelp52(dialog,"batch");
@@ -133,7 +134,7 @@ bool pictureBatch4(){
         for(auto t:titles)gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(c),t);
         gtk_combo_box_set_active(GTK_COMBO_BOX(c),value);return c;
     };
-    auto colors=menu({"ANSI-16","ANSI-256","Export Both"},2);
+    auto colors=menu({"ANSI-16","ANSI-256","16 + 256","24-Bit","Export All"},4);
     auto size4=menu({"80 x Auto","79 x Auto","80 x 24","80 x 25","80 x 50","132 x Auto","160 x Auto"},0);
     auto preset=menu({"Auto","Photograph","Logo","Cartoon","Pixel Art","Classic ANSI","High Detail","Small Screen"},0);
     auto sc=pack(holder,gtk_scrolled_window_new(nullptr,nullptr),true);

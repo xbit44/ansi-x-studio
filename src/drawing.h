@@ -104,7 +104,7 @@ inline std::string cellInfo51(const Frame* f,const Painter& p){
     if(!f||p.cx<0||p.cy<0||p.cx>=f->w||p.cy>=f->h)return {};
     auto c=f->cells[p.cy*f->w+p.cx];
     return "Col "+std::to_string(p.cx+1)+"  Row "+std::to_string(p.cy+1)+"   CP437 "+std::to_string(c.ch)+
-        "   FG "+std::to_string(c.fg)+"  BG "+std::to_string(c.bg)+(c.blink?"  Blink on":"  Blink off");
+        "   FG "+(c.fg>=rgbTag?hexColor(c.fg):std::to_string(c.fg))+"  BG "+(c.bg>=rgbTag?hexColor(c.bg):std::to_string(c.bg))+(c.blink?"  Blink on":"  Blink off");
 }
 inline void shiftLayer51(Sheet& sh,int width,int height,int dx,int dy){
     editable(sh);auto next=std::make_shared<Layer>();

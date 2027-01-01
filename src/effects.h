@@ -15,11 +15,11 @@ struct Grade {
     int px=30,py=18;
 };
 struct Effect5 {
-    Grade grade[2];
+    Grade grade[3];
     bool linked=true,on=true,combine=false;
     Box area{};
-    Grade& at(bool rich){return grade[linked?0:int(rich)];}
-    const Grade& at(bool rich)const{return grade[linked?0:int(rich)];}
+    Grade& at(int rich){return grade[linked?0:int(rich)];}
+    const Grade& at(int rich)const{return grade[linked?0:int(rich)];}
 };
 struct Guard5 {Box area; int mask=3; bool protect=true;};
 struct Match5 {int from=0,to=0,parts=1,tolerance=0;Box area{};bool swap=false;};
@@ -44,7 +44,8 @@ inline bool rules5(std::string_view s){
         if(c==27){
             if(++i>=s.size()||s[i]!='[')return true;
             while(++i<s.size()&&((s[i]>='0'&&s[i]<='9')||s[i]==';'||s[i]=='?')){}
-            if(i>=s.size()||std::string_view("mHfABCDEFGdsuJKXbhl").find(s[i])==s.npos)return true;
+            // importGrid already rejected all CSI t forms except valid CT24BC colors.
+            if(i>=s.size()||std::string_view("mtHfABCDEFGdsuJKXbhl").find(s[i])==s.npos)return true;
         }else if(c<32&&c!=2&&c!=3&&c!=9&&c!=10&&c!=13&&c!=8)return true;
         else if(c=='@'&&i+1<s.size()&&word5(uint8_t(s[i+1])))return true;
     }
@@ -97,6 +98,7 @@ inline int difference5(int a,int b){
     return n;
 }
 inline int closest5(int r,int g,int b,int limit){
+    if(limit==rgbTag)return direct(r,g,b);
     int best=INT_MAX,choice=0;
     auto test=[&](int n){
         auto c=palette(n,true);
@@ -117,7 +119,7 @@ inline void enhance5(Frame& f,const Options& o,Marks5* report=nullptr){
     if(!o.effects)return;
     const auto& e=*o.effects;auto marks=masks5(f,e);
     const auto base=f.cells;
-    const int w=f.w,h=f.h,lim=o.rich?256:16,bgl=o.rich?256:o.ice?16:8;
+    const int w=f.w,h=f.h,lim=colorsFor(o.rich),bgl=colorsFor(o.rich,o.ice?16:8);
     for(auto& layer:e.stack){
         if(!layer.on)continue;
         auto& g=layer.at(o.rich);auto& k=g.k;
@@ -190,7 +192,7 @@ inline void enhance5(Frame& f,const Options& o,Marks5* report=nullptr){
                 if(!o.rich&&l&&!result&&e.black)return n;
                 return result;
             };
-            cell.fg=uint8_t(paint(false));cell.bg=uint8_t(paint(true));
+            cell.fg=paint(false);cell.bg=paint(true);
             if(!o.rich&&g.shade&&!mask&&!cell.blink&&shade5(src.ch)&&
                 k[12]*k[0]>(x*37+y*73)%100*100){
                 int level=std::clamp((luma5(cell.fg)+luma5(src.fg)+lighting+u/3-v/3)/2,0,255);
@@ -207,9 +209,9 @@ inline void enhance5(Frame& f,const Options& o,Marks5* report=nullptr){
             auto set=[&](bool bg){
                 int bit=bg?2:1;if(!(bit&r.parts)||(mask&bit))return;
                 auto from=bg?before.bg:before.fg;
-                if(!r.swap&&(r.tolerance?difference5(from,r.from)>r.tolerance*r.tolerance*3:from!=r.from))return;
+                if(!r.swap&&(r.tolerance?difference5(from,r.from)>r.tolerance*r.tolerance*3:o.rich==True24?difference5(from,r.from)!=0:from!=r.from))return;
                 auto& dest=bg?c.bg:c.fg;
-                dest=mappedInk(uint8_t(r.swap?(bg?before.fg:before.bg):r.to),bg?bgl:lim);used=true;
+                dest=mappedInk(r.swap?(bg?before.fg:before.bg):r.to,bg?bgl:lim);used=true;
             };
             set(false);set(true);
         }

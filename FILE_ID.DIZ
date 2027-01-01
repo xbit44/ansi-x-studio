@@ -1,7 +1,7 @@
-ANSI-X Studio Preview 5.2 Source
-Convert pictures to ANSI-16 and ANSI-256.
-Enhance BBS screens and edit CP437 cells.
-Save projects, layers and batch exports.
-Check menus in Terminal Preview.
-Released: Dec-20-2026
+ANSI-X Studio v1.0 Source
+ANSI-16, ANSI-256 and 24-Bit output.
+Mix SyncTERM RGB and classic ANSI colors.
+Export All saves three ANSI files at once.
+Compare all three formats at once.
+Released: Jan-01-2027
 https://github.com/xbit44/ansi-x-studio

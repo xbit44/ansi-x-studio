@@ -12,7 +12,7 @@ struct Terminal52 {
     static constexpr int sizes[]={25,24,43,50};
     Playback52 tape;
     Frame screen;
-    bool iceSource,ignored,risky,rich,ice,wrap=true,prompt=false,highlight=false;
+    bool iceSource,ignored,risky;int rich;bool ice,wrap=true,prompt=false,highlight=false;
     int cols=80,rows=25,font=0,speed=0,back=0,width=1100,height=676;
     bool full=false,closed=false,showOriginal=false,off=false,paused=false;
     int drag=-1,popup=0,focus=0,hover=-1,selected=-1;
@@ -25,12 +25,13 @@ struct Terminal52 {
     std::vector<Str> warnings;
     Clock::time_point last=Clock::now(),blink=last;
     double sent=0;
-    bool blinking=false,dirty=true;
+    bool blinking=false,dirty=true,mixed=false;
     size_t count=0;
     int extent=0,top=0,edgeRows=0;
     Terminal52(const Image& im,const Options& o,const Delivery& d,bool codes=false):
         tape(playback52(im,o,d)),iceSource(o.ice),ignored(im.ignoredControls),
         risky(codes||im.risky),rich(tape.frame.rich),ice(o.ice){
+        mixed=d.mixed&&tape.frame.rich==True24;
         for(auto c:tape.frame.cells)blinking|=c.blink;
         restart();check();
     }
@@ -73,7 +74,7 @@ struct Terminal52 {
         auto& f=tape.frame;edgeRows=0;
         for(int y=0;y<f.h&&f.w>=80;y++){
             auto c=f.cells[y*f.w+79];
-            if(c.bg||(c.ch!=32&&c.fg))++edgeRows;
+            if(palette(c.bg,f.rich)||(c.ch!=32&&palette(c.fg,f.rich)))++edgeRows;
         }
         if(edgeRows)warnings.push_back("Rows using column 80: "+n(edgeRows)+". Check for wrap on 79-column boards.");
         if(f.w>=80&&f.h>1&&(!wrap||cols!=f.w))
@@ -81,7 +82,9 @@ struct Terminal52 {
         else if(f.w>cols)warnings.push_back(wrap?"Wide lines wrap onto the next row.":"Wide lines overwrite the last column.");
         int used=line(f.cells.size()-1)+1+int(prompt);
         if(used>rows)warnings.push_back(n(used)+" rows on a "+n(rows)+"-row screen. Rows scrolled out of view: "+n(used-rows)+".");
-        if(f.rich&&!rich)warnings.push_back("Indexed colors need ANSI-256. Showing approximate ANSI-16 colors.");
+        if(mixed)warnings.push_back("Mixed RGB requires a terminal supporting SyncTERM t codes.");
+        if(f.rich==True24&&rich!=True24)warnings.push_back("24-Bit artwork needs TrueColor. Showing approximate palette colors.");
+        else if(f.rich&&!rich)warnings.push_back("Indexed colors need ANSI-256. Showing approximate ANSI-16 colors.");
         if(iceSource&&!ice)warnings.push_back("This screen uses iCE. Bright backgrounds can blink in classic mode.");
         if(blinking&&ice)warnings.push_back("Blink becomes a bright background with iCE enabled.");
         if(ignored)warnings.push_back("Unsupported controls were ignored on import. Check the original before replacing it.");
@@ -99,8 +102,8 @@ struct Terminal52 {
         for(size_t i=start;i<count;++i){
             int y=line(i)-top;if(y<0)continue;if(y>=rows)break;
             auto c=f.cells[i];
-            if(!rich&&f.rich){c.fg=mappedInk(c.fg,16);c.bg=mappedInk(c.bg,ice?16:8);}
-            if(iceSource&&!ice&&c.bg>=8){c.bg-=8;c.blink=true;}
+            if(rich<f.rich){c.fg=mappedInk(c.fg,colorsFor(rich));c.bg=mappedInk(c.bg,colorsFor(rich,ice?16:8));}
+            if(iceSource&&!ice&&c.bg>=8&&c.bg<16){c.bg-=8;c.blink=true;}
             if(ice&&c.blink){if(c.bg<8)c.bg+=8;c.blink=false;}
             if(off&&c.blink)c.ch=32;
             screen.cells[y*cols+column(i)]=c;
@@ -158,7 +161,7 @@ struct Terminal52 {
         case 19:popup=0;break;
         case 20:if(speed){paused=true;drag=20;move(x,y);}break;
         case 21:rich=tape.frame.rich;popup=0;check();break;
-        case 22:case 23:rich=id==23;popup=0;check();break;
+        case 22:case 23:case 27:rich=id==27?True24:int(id==23);popup=0;check();break;
         case 24:ice=!ice;off=false;check();break;
         case 25:scroll(rows);break;
         case 26:scroll(-rows);break;
@@ -216,7 +219,7 @@ struct Terminal52 {
             x+=len+6;
         };
         btn(1,100,n(cols)+" x "+n(rows)+"  ");btn(2,132,Str(fontNames[font])+"  ");
-        btn(3,122,rich?"ANSI-256  ":"ANSI-16  ");btn(24,89,ice?"iCE":"Blink",ice);
+        btn(3,122,formatName(rich));btn(24,89,ice?"iCE":"Blink",ice);
         btn(6,77,"Wrap",wrap);btn(7,85,"Prompt",prompt);btn(8,103,"Column 80",highlight&&cols>=80);
         x=w-315;btn(9,144,"Full screen  F11");btn(10,68,"Help");btn(11,78,"Close");
         int by=bottom+37;
@@ -249,7 +252,7 @@ struct Terminal52 {
             for(auto h:hits)if(h.id==selected)s.border(h.x-2,h.y-2,h.w+4,h.h+4,0xffbf55);
         };
         if(!popup){ring();return;}
-        hits.clear();int ww=popup==5?820:562,hh=popup==5?416:popup==4?314:204;
+        hits.clear();int ww=popup==5?820:562,hh=popup==5?416:popup==4?314:popup==3?244:204;
         int l=(w-ww)/2,t=(h-hh)/2;
         s.rect(l,t,ww,hh,s.bar);s.border(l,t,ww,hh,s.edge);
         const char* titles[]={"","Terminal size","Display font","Caller colors","Playback speed","Compatibility check","Custom terminal size"};
@@ -264,8 +267,8 @@ struct Terminal52 {
         }else if(popup==2){
             for(int i=0;i<5;i++)option(i,110+i,i?fontNames[i]:"IBM VGA 8x16",i==font);
         }else if(popup==3){
-            option(0,21,"Use artwork",false);option(1,22,"ANSI-16",!rich);option(2,23,"ANSI-256",rich);
-            s.text(l+10,t+94,ww-20,30,"This changes the caller display only. Use Enhance to recolor artwork.",s.muted);
+            option(0,21,"Use artwork",false);option(1,22,"ANSI-16",!rich);option(2,23,"ANSI-256",rich==1);option(3,27,"24-Bit",rich==True24);
+            s.text(l+10,t+136,ww-20,30,"Changes only the caller preview. Use Enhance to recolor art.",s.muted);
         }else if(popup==4){
             for(int i=0;i<13;i++)option(i,120+i,rate(i),i==speed);
         }else if(popup==5){

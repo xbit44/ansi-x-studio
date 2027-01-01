@@ -2,15 +2,16 @@
 #include "surface.h"
 #include <queue>
 namespace ax {
-inline std::string usage51(const Frame& f,bool rich){
-    return std::string(rich?"ANSI-256":"ANSI-16")+"  |  "+std::to_string(f.rich==rich?f.used:f.alternateUsed)
-        +" of "+(rich?"256":"16")+" colors used";
+inline std::string usage51(const Frame& f,int mode){
+    int used=f.rich==mode?f.used:f.counts[mode];
+    return std::string(formatName(mode))+"  |  "+std::to_string(used)
+        +(mode==True24?" colors used":mode?" of 256 colors used":" of 16 colors used");
 }
 inline Page4 blank51(int w,int h,int mode,int bg,int font){
     if(w<1||h<1||w>320||h>1000||w*h>100000)
         throw std::runtime_error("Choose 1-320 columns and 1-1000 rows, up to 100,000 cells.");
     Page4 d;d.edit=true;d.path="Untitled.ans";
-    auto g=std::make_shared<ArtworkGrid>();g->w=w;g->h=h;g->rich=mode==1;g->ice=mode==2;
+    auto g=std::make_shared<ArtworkGrid>();g->w=w;g->h=h;g->rich=mode==3?True24:int(mode==1);g->ice=mode==2;
     auto paper=mappedInk(uint8_t(bg),g->rich?256:g->ice?16:8);
     g->cells.assign(w*h,Cell{32,7,paper});
     auto im=std::make_shared<Image>();im->original=g;im->w=w*8;im->h=h*16;
@@ -52,7 +53,7 @@ inline uint8_t flip51(int ch,bool horizontal){
     std::string pairs=horizontal?"()[]{}<>/\\\xdd\xde":"/\\\xdc\xdf^v";
     auto k=pairs.find(char(ch));return k==pairs.npos?uint8_t(ch):uint8_t(pairs[k^1]);
 }
-inline bool occupied51(Cell c){return (c.ch!=32&&c.ch!=255)||c.bg||c.blink;}
+inline bool occupied51(Cell c){return (c.ch!=32&&c.ch!=255)||(c.bg&&c.bg!=rgbTag)||c.blink;}
 inline int column51(const Frame& f){
     int n=0;if(f.w>=80)for(int y=0;y<f.h;y++)if(occupied51(f.cells[y*f.w+79]))n++;
     return n;
@@ -125,13 +126,17 @@ struct Style51 {
         for(auto p:{&bevel,&solid,&join,&shadow,&protect,&connected,&insert,&keep,&wrap,&vertical,&large})s.flag(*p);
         s.str(title,64);
     }
-    uint8_t tint(Cell ink,int x,int y,Box b,bool rich)const{
+    int tint(Cell ink,int x,int y,Box b,int rich)const{
         auto a=ink.fg;
         if(!pattern)return a;
         if(pattern==5)return (x+y)%2?uint8_t(second):a;
         double u=double(x)/std::max(1,b.w-1),v=double(y)/std::max(1,b.h-1);
         double t=pattern==1?u:pattern==2?v:pattern==3?(u+v)*.5:std::min(1.,std::hypot(2*u-1,2*v-1));
         Pixel p=palette(a,true),q=palette(second,true);
+        if(rich==True24){
+            auto mix=[&](int k){return int(std::round((1-t)*((p>>k)&255)+t*((q>>k)&255)));};
+            return direct(mix(16),mix(8),mix(0));
+        }
         int best=INT_MAX,index=0;
         for(int i=0;i<(rich?256:16);i++){
             int d=0;auto col=palette(i,true);
