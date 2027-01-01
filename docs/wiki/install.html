@@ -47,7 +47,7 @@
 </nav>
 <article id="guide">
 <h1>Install, upgrade or move Studio</h1>
-<p>Keep your old version and save copies of projects and presets. The Mac instructions below describe Preview 5.2.</p>
+<p>Keep your old version and save copies of projects and presets.</p>
 <p>Studio runs from its own folder. Use a writable folder under your account. Keep your board’s live files separate.</p>
 <h2>Windows x64 or x86</h2>
 <ol>
@@ -62,11 +62,11 @@ cd "$HOME/ansi-x-10"
 ./ansi-x</pre>
 <p>Studio supplies its icon while running. For a desktop launcher, select the included <code>ansi-x.png</code> as the icon and the full path to <code>ansi-x</code> as the command. Your file manager may show a generic symbol for the executable itself.</p>
 <p>The filename is lowercase. Both builds need GTK 3 and GdkPixbuf loaders. The Linux build targets Ubuntu 22.04 with glibc 2.35 or newer. The FreeBSD build was made on GhostBSD. Check the packaged README.txt for your runtime. PNG and JPEG are good first choices. Other image types depend on the installed loaders. A plain SSH session without a graphical display cannot show Studio.</p>
-<h2>Preview 5.2 for macOS on Apple Silicon</h2>
+<h2>macOS 15 or later on Apple Silicon</h2>
 <p>Use the macOS arm64 archive on an Apple Silicon Mac running macOS 15 or later. It needs native Homebrew under <code>/opt/homebrew</code>. In Terminal, run <code>brew install gtk+3</code> once. From the directory containing your download, extract Studio to a new writable folder.</p>
-<pre>mkdir "$HOME/ansi-x-52-mac"
-tar -xzf ANSI-X-Studio-Preview5.2-macOS-arm64.tar.gz -C "$HOME/ansi-x-52-mac"
-cd "$HOME/ansi-x-52-mac"
+<pre>mkdir "$HOME/ansi-x-1.0-mac"
+tar -xzf ANSI-X-Studio-v1.0-macOS-arm64.tar.gz -C "$HOME/ansi-x-1.0-mac"
+cd "$HOME/ansi-x-1.0-mac"
 ./ansi-x examples/nightwave-source.png</pre>
 <p>Next time, run <code>./ansi-x</code> from the same directory. Use File &gt; Open or pass a filename in Terminal. This portable version has no .app bundle, Dock drop or Finder Open With support. Use Control for keyboard shortcuts. Your Mac may use Fn with the function keys.</p>
 <p>The executable has an ad hoc signature. It has no Apple Developer ID signature or notarization. macOS may block downloaded software. If that happens, see the source build instructions in BUILDING.md on GitHub.</p>

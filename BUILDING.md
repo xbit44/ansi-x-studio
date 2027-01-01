@@ -38,7 +38,7 @@ cmake --build build
 For the optional GTK checks, compile a separate test executable. Run it from an empty scratch directory because it writes test exports and a PNG there.
 
 ```sh
-c++ -std=c++17 -O2 -ffp-contract=off -pthread -Itests -DAX_GUI_TEST \
+c++ -std=c++17 -O2 -ffp-contract=off -pthread -Isrc -Itests -DAX_GUI_TEST \
   src/unix.cpp src/engine.cpp $(pkg-config --cflags --libs gtk+-3.0) -o build/check
 mkdir build/test-output
 (cd build/test-output && ../check --test ../../examples/nightwave-source.png)
@@ -56,7 +56,7 @@ cp -R docs examples licenses build/
 ./build/ansi-x build/examples/nightwave-source.png
 ```
 
-Use a dedicated writable folder for this portable executable. The GUI needs an active desktop session. The Apple Silicon download is from Preview 5.2. The steps above build from source. The v1.0 downloads cover Windows, Linux and FreeBSD. The Apple Silicon CI job uses `bash tools/mac52.sh package` and `bash tools/mac52.sh test` to check a local Mac build.
+Use a dedicated writable folder for this portable executable. The GUI needs an active desktop session. The v1.0 portable archive is `ANSI-X-Studio-v1.0-macOS-arm64.tar.gz`. It requires macOS 15 or later and native Homebrew GTK 3. See the [Mac quick start](https://github.com/xbit44/ansi-x-studio/releases/tag/v1.0#mac-quick-start). The Apple Silicon CI job uses `bash tools/mac52.sh package` and `bash tools/mac52.sh test` to check a local Mac build.
 
 ## Offline help
 
